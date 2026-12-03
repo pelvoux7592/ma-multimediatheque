@@ -605,6 +605,7 @@ function renderReglages(){
    <button class="more" id="imp-csv" style="margin:0">Importer un fichier .csv (Goodreads, Babelio, Excel…)</button>
    <p class="note" style="margin:0">L'import reconnaît les colonnes habituelles : titre, auteur, ISBN, éditeur, année, pages, note, statut de lecture (lu, en cours, à lire), étagères ou étiquettes, avis, date d'ajout. Les livres déjà présents (même titre et auteur, ou même ISBN) ne sont pas ajoutés deux fois.</p>
    <div class="section">Aide</div>
+   <a class="more" id="manuel" href="https://pelvoux7592.github.io/ma-multimediatheque/manuel/" target="_blank" rel="noopener" data-browser="1" style="margin:0;text-decoration:none;color:inherit;text-align:center">📖 Lire le manuel d'utilisation ↗</a>
    <button class="more" id="intro-again" style="margin:0">Revoir la présentation</button>
    <div class="section">Zone dangereuse</div>
    <button class="linkbtn" id="wipe" style="align-self:flex-start">Effacer toute la bibliothèque…</button>
