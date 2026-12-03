@@ -1,0 +1,434 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>Manuel de Ma Bibliothèque</title>
+<meta name="description" content="Manuel d'utilisation de Ma Bibliothèque (version 7.1) : téléphone Android, iPhone et navigateur, ordinateur Windows.">
+<link rel="icon" href="../icons/favicon-32.png">
+<link rel="apple-touch-icon" href="../icons/apple-touch-icon.png">
+<style>
+@font-face{font-family:Inter;font-weight:400;font-display:swap;src:url(../fonts/inter-latin-400-normal.woff2) format('woff2')}
+@font-face{font-family:Inter;font-weight:500;font-display:swap;src:url(../fonts/inter-latin-500-normal.woff2) format('woff2')}
+@font-face{font-family:Inter;font-weight:600;font-display:swap;src:url(../fonts/inter-latin-600-normal.woff2) format('woff2')}
+@font-face{font-family:'Young Serif';font-weight:400;font-display:swap;src:url(../fonts/young-serif-latin-400-normal.woff2) format('woff2')}
+:root{--bg:#f3f4f0;--card:#fff;--ink:#1d2622;--muted:#5a6b64;--line:#dfe3dc;--accent:#1f5e4b;--accent-soft:#e3efe9;--warn:#9a5b13;--warn-soft:#fbf0e0;--code:#eef0ea}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#141a17;--card:#1c2420;--ink:#e7ece8;--muted:#9cb0a6;--line:#2e3a34;--accent:#7cc4a6;--accent-soft:#1f3a2f;--warn:#e7b066;--warn-soft:#3a2d1a;--code:#25302a}}
+:root[data-theme="dark"]{--bg:#141a17;--card:#1c2420;--ink:#e7ece8;--muted:#9cb0a6;--line:#2e3a34;--accent:#7cc4a6;--accent-soft:#1f3a2f;--warn:#e7b066;--warn-soft:#3a2d1a;--code:#25302a}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:70px;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
+a{color:var(--accent)}
+.top{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-bottom:1px solid var(--line);padding:10px 16px;padding-top:max(10px,env(safe-area-inset-top))}
+.top .in{max-width:860px;margin:0 auto;display:flex;align-items:center;gap:12px}
+.top b{font-family:'Young Serif',Georgia,serif;font-weight:400;font-size:19px;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.top a{font-size:15px;font-weight:500;text-decoration:none;white-space:nowrap}
+main{max-width:860px;margin:0 auto;padding:8px 16px 60px}
+h1,h2,h3{font-family:'Young Serif',Georgia,serif;font-weight:400;line-height:1.25}
+h1{font-size:34px;margin:28px 0 6px}
+h2{font-size:27px;margin:56px 0 12px;padding-top:12px;border-top:2px solid var(--accent)}
+h3{font-size:20px;margin:30px 0 8px}
+.lead{font-size:19px;color:var(--muted);margin:0 0 20px}
+.ver{display:inline-block;font-size:13px;font-weight:600;letter-spacing:.04em;color:var(--accent);background:var(--accent-soft);padding:3px 10px;border-radius:99px}
+p,ul,ol{margin:0 0 14px}
+li{margin-bottom:6px}
+b,strong{font-weight:600}
+.btn{font-weight:600}
+kbd{font:500 14px/1 Inter,sans-serif;background:var(--code);border:1px solid var(--line);border-bottom-width:2px;border-radius:6px;padding:2px 6px}
+code{font-size:15px;background:var(--code);padding:1px 6px;border-radius:5px;word-break:break-word}
+.toc{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px 20px;margin:22px 0}
+.toc ol{columns:2;column-gap:28px;margin:0;padding-left:22px}
+.toc li{break-inside:avoid;margin-bottom:4px}
+.toc a{text-decoration:none}
+@media (max-width:600px){.toc ol{columns:1}}
+.plats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:18px 0}
+@media (max-width:700px){.plats{grid-template-columns:1fr}}
+.plat{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;text-decoration:none;color:inherit;display:block}
+.plat .ic{font-size:26px}
+.plat b{display:block;font-size:17px;margin:2px 0}
+.plat span{font-size:15px;color:var(--muted)}
+.note,.warn{border-radius:12px;padding:12px 16px;margin:0 0 16px;border-left:4px solid var(--accent);background:var(--accent-soft)}
+.warn{border-left-color:var(--warn);background:var(--warn-soft)}
+.note p:last-child,.warn p:last-child{margin:0}
+.tag{display:inline-block;font-size:12.5px;font-weight:600;padding:1px 8px;border-radius:99px;border:1px solid var(--line);background:var(--card);color:var(--muted);vertical-align:2px;margin-left:4px;white-space:nowrap}
+table{width:100%;border-collapse:collapse;background:var(--card);border-radius:14px;overflow:hidden;border:1px solid var(--line);margin:0 0 18px;font-size:15.5px}
+th,td{padding:9px 12px;text-align:left;vertical-align:top;border-bottom:1px solid var(--line)}
+th{background:var(--accent);color:#fff;font-weight:600}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) th{color:#10201a}}
+tr:last-child td{border-bottom:0}
+.tw{overflow-x:auto;margin:0 0 18px}.tw table{margin:0;min-width:560px}
+.shots{display:flex;gap:14px;overflow-x:auto;padding:4px 2px 10px;margin:6px 0 18px;scroll-snap-type:x mandatory}
+figure{margin:0;flex:0 0 auto;width:220px;scroll-snap-align:start}
+figure img{width:100%;height:auto;display:block;border-radius:22px;border:6px solid #1d2622;background:#1d2622;box-shadow:0 4px 18px rgba(0,0,0,.12)}
+figcaption{font-size:14px;color:var(--muted);text-align:center;margin-top:6px;line-height:1.35}
+.side{display:flex;gap:22px;align-items:flex-start}
+.side>div{flex:1;min-width:0}
+@media (max-width:640px){.side{flex-direction:column}.side figure{align-self:center}}
+details{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:0 16px;margin:0 0 10px}
+summary{cursor:pointer;font-weight:600;padding:12px 0;list-style-position:outside}
+details[open] summary{border-bottom:1px solid var(--line);margin-bottom:10px}
+details>:last-child{margin-bottom:14px}
+footer{max-width:860px;margin:0 auto;padding:20px 16px 40px;color:var(--muted);font-size:14px;border-top:1px solid var(--line)}
+.up{position:fixed;right:16px;bottom:max(16px,env(safe-area-inset-bottom));width:44px;height:44px;border-radius:50%;background:var(--accent);color:var(--bg);display:grid;place-items:center;text-decoration:none;font-size:22px;box-shadow:0 2px 10px rgba(0,0,0,.2)}
+@media print{.top,.up{display:none}h2{break-before:page}.shots{flex-wrap:wrap;overflow:visible}figure{width:160px}}
+</style>
+</head><body>
+<header class="top"><div class="in"><b>Manuel · Ma Bibliothèque</b><a href="#sommaire">Sommaire</a><a href="../">Version web</a></div></header>
+<main>
+
+<h1>Ma Bibliothèque</h1>
+<p class="lead">Le manuel d'utilisation, pour le téléphone Android, l'iPhone (ou tout navigateur) et l'ordinateur Windows.</p>
+<p><span class="ver">Version 7.1 · décembre 2026</span></p>
+
+<p>Ma Bibliothèque range vos <b>livres, BD, DVD, CD et CD-ROM</b> : titre, auteur, lieu et étagère, lectures, prêts, séries, liste d'envies, statistiques. On ajoute un livre en scannant son code-barres : l'application retrouve toute seule le titre, l'auteur et la couverture sur Internet.</p>
+<p>Vos données restent <b>chez vous</b> (sur le téléphone ou l'ordinateur). Pas de compte, pas d'abonnement, pas de publicité.</p>
+
+<div class="plats">
+ <a class="plat" href="#android"><div class="ic">🤖</div><b>Téléphone Android</b><span>L'application complète : scan, sauvegarde automatique, échange avec l'ordinateur.</span></a>
+ <a class="plat" href="#iphone"><div class="ic">🍏</div><b>iPhone, iPad, navigateur</b><span>La version web, installée depuis Safari sur l'écran d'accueil.</span></a>
+ <a class="plat" href="#pc"><div class="ic">💻</div><b>Ordinateur Windows</b><span>Le programme Bibliothèque : même écran, plus Excel et la douchette.</span></a>
+</div>
+
+<nav class="toc" id="sommaire" aria-label="Sommaire"><b>Sommaire</b>
+<ol>
+ <li><a href="#installer">Installer l'application</a></li>
+ <li><a href="#differences">Ce qui change selon l'appareil</a></li>
+ <li><a href="#premiers-pas">Premiers pas</a></li>
+ <li><a href="#ajouter">Ajouter des livres, BD, DVD, CD</a></li>
+ <li><a href="#consulter">Consulter, chercher, trier</a></li>
+ <li><a href="#lectures">Lectures, prêts, envies, séries</a></li>
+ <li><a href="#couvertures">Couvertures</a></li>
+ <li><a href="#rangement">Bibliothèques, lieux et étagères</a></li>
+ <li><a href="#inventaire">Inventaire d'une étagère</a></li>
+ <li><a href="#stats">Statistiques</a></li>
+ <li><a href="#corbeille">Corbeille et doublons</a></li>
+ <li><a href="#sauvegarde">Sauvegarder et reprendre</a></li>
+ <li><a href="#echanges">Excel, Goodreads, Babelio (CSV)</a></li>
+ <li><a href="#synchro">Téléphone et ordinateur ensemble</a></li>
+ <li><a href="#reglages">Les Réglages</a></li>
+ <li><a href="#faq">Questions fréquentes</a></li>
+</ol></nav>
+
+<!-- ================================================================ -->
+<h2 id="installer">1. Installer l'application</h2>
+
+<h3 id="android">🤖 Sur un téléphone Android</h3>
+<p>L'application est un fichier <b>MaBibliotheque-vX.Y.apk</b> (par exemple <code>MaBibliotheque-v7.1.apk</code>).</p>
+<ol>
+ <li>Sur le téléphone, touchez le fichier .apk que vous avez reçu (dans le message, l'e-mail, Google Drive ou le dossier Téléchargements).</li>
+ <li>Touchez <span class="btn">Installer</span>. Si Android demande l'autorisation d'installer des applications de cette source, touchez <span class="btn">Paramètres</span>, activez l'autorisation, puis revenez en arrière.</li>
+ <li>Ouvrez <b>Ma Bibliothèque</b>. Une courte présentation s'affiche au premier lancement.</li>
+</ol>
+<div class="warn"><p><b>Mettre à jour</b> : installez la nouvelle version <b>par-dessus</b> l'ancienne. Ne désinstallez jamais l'application avant une mise à jour : la désinstallation efface les livres du téléphone (sauf si vous avez une sauvegarde, voir <a href="#sauvegarde">chapitre 12</a>).</p></div>
+
+<h3 id="iphone">🍏 Sur iPhone, iPad, ou dans un navigateur</h3>
+<p>La version web s'ouvre à l'adresse <a href="https://pelvoux7592.github.io/ma-multimediatheque/">pelvoux7592.github.io/ma-multimediatheque</a>. Pour l'avoir comme une vraie application :</p>
+<ol>
+ <li>Ouvrez cette adresse dans <b>Safari</b> (pas dans une autre application).</li>
+ <li>Touchez le bouton <b>Partager</b> (le carré avec une flèche vers le haut).</li>
+ <li>Faites défiler et touchez <span class="btn">Sur l'écran d'accueil</span>, puis <span class="btn">Ajouter</span>.</li>
+ <li>L'icône <b>Ma Bibliothèque</b> apparaît sur l'écran d'accueil. Ouvrez-la toujours par cette icône.</li>
+</ol>
+<p>Sur un téléphone Android ou un ordinateur, la même adresse marche aussi dans Chrome ou Edge (menu ⋮, <span class="btn">Installer l'application</span> ou <span class="btn">Ajouter à l'écran d'accueil</span>).</p>
+<div class="warn"><p><b>Où sont vos livres ?</b> Dans la mémoire du navigateur de cet appareil, et nulle part ailleurs. Si vous effacez les données de Safari (Réglages › Safari › Effacer historique et données), les livres sont effacés. Faites régulièrement <a href="#sauvegarde">une copie</a>.</p></div>
+<p>La version web se met à jour toute seule : il suffit de l'ouvrir avec Internet.</p>
+
+<h3 id="pc">💻 Sur un ordinateur Windows</h3>
+<p>Le programme <b>Bibliothèque.exe</b> ouvre la même application que sur le téléphone, dans une fenêtre à part (Microsoft Edge). Il garde vos livres dans un fichier de l'ordinateur et ajoute des fonctions propres au PC : tableau Excel, douchette ou Barcode to PC, échange avec le téléphone.</p>
+<p>Une nouvelle version arrive dans le dossier <b>Bibliotheque</b> de Google Drive, en plusieurs morceaux (<code>Bibliotheque-vNN.part1</code>, <code>part2</code>…) accompagnés d'un fichier <code>Installer-vNN.bat</code>.</p>
+<ol>
+ <li>Copiez <b>tous</b> ces fichiers dans le dossier où se trouve le programme Bibliothèque sur l'ordinateur (pas directement depuis Google Drive : le .bat ne marche pas lancé depuis le Drive).</li>
+ <li>Faites un clic droit sur <code>Installer-vNN.bat</code>, puis <span class="btn">Exécuter en tant qu'administrateur</span>.</li>
+ <li>Le programme se ferme, les morceaux sont recollés et vérifiés, puis la nouvelle version remplace l'ancienne. Votre raccourci habituel ouvre la nouvelle version.</li>
+</ol>
+<div class="note"><p>Si le message « fichier incomplet » s'affiche, Google Drive n'avait pas fini de tout recevoir : attendez un peu et recommencez.</p></div>
+
+<!-- ================================================================ -->
+<h2 id="differences">2. Ce qui change selon l'appareil</h2>
+<p>Les trois versions ont les mêmes écrans et les mêmes fonctions de base. Les différences :</p>
+<div class="tw"><table>
+<tr><th>Fonction</th><th>Android</th><th>iPhone / web</th><th>Ordinateur</th></tr>
+<tr><td>Scanner avec la caméra</td><td>Oui</td><td>Oui (autoriser la caméra)</td><td>Webcam (s'il y en a une), douchette ou Barcode to PC</td></tr>
+<tr><td>Recherche des fiches</td><td>Google Books, Open Library, BnF, Amazon</td><td>Google Books et Open Library seulement</td><td>Google Books, Open Library, BnF, Amazon</td></tr>
+<tr><td>Sauvegarde automatique</td><td>Oui (Drive, Dropbox, OneDrive, téléphone)</td><td>Non : copie à la main</td><td>Oui (fichier sur l'ordinateur)</td></tr>
+<tr><td>Échange téléphone ↔ ordinateur</td><td>Oui (cloud ou Wi-Fi)</td><td>Non</td><td>Oui, l'ordinateur fait foi</td></tr>
+<tr><td>Tableau Excel</td><td>Export .csv</td><td>Export .csv</td><td>Fichier Excel modifiable</td></tr>
+<tr><td>Où sont les livres</td><td>Dans l'application</td><td>Dans le navigateur</td><td>Dans un fichier de l'ordinateur</td></tr>
+<tr><td>Mise à jour</td><td>Nouveau fichier .apk</td><td>Toute seule</td><td>Installer-vNN.bat</td></tr>
+</table></div>
+<p>Dans ce manuel, les explications valent pour tous les appareils. Quand une fonction n'existe que sur l'un d'eux, c'est indiqué par une étiquette <span class="tag">Android</span> <span class="tag">iPhone / web</span> <span class="tag">Ordinateur</span>. Sur l'ordinateur, « toucher » veut dire « cliquer ».</p>
+
+<!-- ================================================================ -->
+<h2 id="premiers-pas">3. Premiers pas</h2>
+<div class="side"><div>
+<p>En bas de l'écran, cinq onglets :</p>
+<table>
+<tr><th>Onglet</th><th>Ce qu'on y trouve</th></tr>
+<tr><td><b>Livres</b></td><td>Tout ce que vous avez rangé : recherche, types, filtres, tris, et le bouton <span class="btn">+ Ajouter un élément</span>.</td></tr>
+<tr><td><b>Étagères</b></td><td>Vos lieux et leurs étagères, meuble par meuble, et l'inventaire d'une étagère.</td></tr>
+<tr><td><b>Auteurs</b></td><td>Les auteurs de A à Z, et vos séries avec les tomes manquants.</td></tr>
+<tr><td><b>Stats</b></td><td>Nombre de livres, d'auteurs, de pages, lectures, prêts en retard, répartitions.</td></tr>
+<tr><td><b>Réglages</b></td><td>Bibliothèques, lieux, sauvegarde, ordinateur, langue, corbeille, aide et ce manuel.</td></tr>
+</table>
+<p>La touche <b>Retour</b> du téléphone (ou le lien « ‹ Retour » en haut) ramène toujours à l'écran précédent.</p>
+<p><b>Les types</b> : chaque élément est un Livre 📖, une BD 💬, un DVD 📀, un CD 🎵 ou un CD-ROM 💿. Les boutons en haut de la liste (« Tout », « Livres », « BD »…) n'apparaissent que si vous avez plusieurs types.</p>
+<p>Dans la liste, le <b>trait de couleur</b> à gauche indique le genre, et l'étiquette à droite l'étagère. Touchez « Légende des couleurs » pour l'afficher.</p>
+<p>Quand la bibliothèque est vide, l'accueil propose trois boutons : <span class="btn">Scanner un livre</span>, <span class="btn">Ajouter un livre à la main</span> et <span class="btn">Reprendre une sauvegarde</span>.</p>
+</div>
+<figure><img src="img/liste.webp" alt="La liste Mes livres avec la recherche, les filtres et les vignettes" width="585" height="1170" loading="lazy"><figcaption>La liste « Mes livres »</figcaption></figure>
+</div>
+
+<!-- ================================================================ -->
+<h2 id="ajouter">4. Ajouter des livres, BD, DVD, CD</h2>
+<div class="side"><div>
+<p>Touchez <span class="btn">+ Ajouter un élément</span> dans la liste. L'écran d'ajout s'ouvre :</p>
+<ol>
+ <li><b>Qu'ajoutez-vous ?</b> Touchez le type : Livre, BD, DVD, CD ou CD-ROM.</li>
+ <li><b>Rangement des livres scannés</b> : choisissez le <b>lieu</b> puis l'<b>étagère</b>. Tous les livres scannés ensuite y seront rangés. Pratique pour toute une étagère d'un coup.</li>
+ <li>Scannez, tapez l'ISBN, ou cherchez par le titre (voir ci-dessous).</li>
+</ol>
+<p>Les listes Lieu et Étagère montrent tous vos choix. Tapez quelques lettres pour filtrer, ou touchez <span class="btn">+ Nouveau lieu…</span> / <span class="btn">+ Nouvelle étagère…</span> pour en créer un sur place. Une étagère appartient toujours à un lieu : deux lieux peuvent avoir chacun une étagère « A01 ».</p>
+</div>
+<figure><img src="img/scan.webp" alt="L'écran Ajouter un élément avec le type, le lieu, l'étagère et le bouton caméra" width="585" height="1170" loading="lazy"><figcaption>L'écran d'ajout</figcaption></figure>
+</div>
+
+<h3>Scanner avec la caméra</h3>
+<ol>
+ <li>Touchez <span class="btn">Lecture automatique par la caméra</span>. La première fois, autorisez l'accès à l'appareil photo.</li>
+ <li>Placez le code-barres dans le cadre, à 10 ou 15 cm, bien éclairé. Il est lu tout seul : le téléphone vibre et le cadre clignote.</li>
+ <li>Le livre est cherché sur Internet et <b>ajouté directement</b>, sans ouvrir la fiche. Un bouton <span class="btn">Annuler cet ajout</span> permet de revenir en arrière.</li>
+ <li>Passez au livre suivant : la caméra reste ouverte. Touchez <span class="btn">Arrêter la caméra</span> quand vous avez fini.</li>
+</ol>
+<p>Si vous scannez un livre pendant que le précédent est encore cherché, il est mis <b>en attente</b> et traité juste après. Si l'image se fige, la caméra se relance toute seule.</p>
+<p><b>10 derniers livres scannés</b> : ce bouton montre les derniers ajouts et permet de corriger leur lieu ou leur étagère sans ouvrir leur fiche.</p>
+<p><b>Liste d'envies</b> : en librairie, cochez la case « Liste d'envies » sur l'écran d'ajout. Ce que vous scannez va alors dans vos envies, pas dans la bibliothèque.</p>
+
+<h3>Taper le numéro ISBN</h3>
+<p>Tapez les 13 chiffres écrits sous le code-barres (un ISBN de livre commence par 978 ou 979), puis <span class="btn">Chercher</span>.</p>
+
+<h3>Livre non trouvé, ou livre sans code-barres</h3>
+<p>Certains livres (petits éditeurs, livres anciens) ne sont trouvés nulle part par leur ISBN. La fiche s'ouvre alors avec l'ISBN déjà rempli et le curseur dans le titre.</p>
+<ol>
+ <li>Tapez le titre, et l'auteur si vous le connaissez (quelques mots suffisent : « monte cristo dumas »).</li>
+ <li>Touchez <span class="btn">🔎 Chercher sur Internet avec ce titre</span>. Les livres trouvés s'affichent avec leur couverture : touchez le bon.</li>
+ <li>La fiche se remplit (titre, auteur, éditeur, année, pages, résumé, couverture). Vérifiez le lieu et l'étagère, puis <span class="btn">Ajouter</span>.</li>
+ <li>Si rien ne correspond, touchez <span class="btn">Aucun ne correspond</span> et remplissez la fiche à la main.</li>
+</ol>
+<p>Sur l'écran d'ajout, la case <b>« Chercher par le titre »</b> fait la même recherche directement. Le bouton <span class="btn">Ajout manuel : saisir la fiche</span> ouvre une fiche vide.</p>
+
+<h3>BD, DVD, CD et CD-ROM</h3>
+<ul>
+ <li><b>BD</b> : elles ont un ISBN comme les livres. Choisissez « BD » avant de scanner : le genre « Bande dessinée » et le dessinateur sont remplis quand c'est possible.</li>
+ <li><b>DVD et CD-ROM</b> : le code-barres (EAN) est cherché sur Amazon et sur Internet. Le réalisateur et les acteurs d'un film sont complétés quand on les trouve.</li>
+ <li><b>CD de musique</b> : cherchés dans MusicBrainz et sur Amazon. Sans code-barres, tapez le numéro de catalogue imprimé sur la tranche (par exemple CDP 7 46000 2), ou lisez-le avec la caméra (<span class="btn">📷 Lire le numéro de catalogue avec la caméra</span>). Une clé Discogs gratuite améliore la recherche (Réglages › CD de musique).</li>
+</ul>
+<p>Si vous scannez un DVD alors que « Livre » est choisi, l'application le remarque et propose le bon type.</p>
+
+<h3>Élément déjà présent</h3>
+<p>L'application reconnaît un livre déjà enregistré par son ISBN, ou par son titre et son auteur, même avec des accents ou de petites fautes différentes. Elle propose d'<b>ajouter l'ISBN à sa fiche</b> (si elle n'en avait pas), ou de l'ajouter quand même (autre exemplaire).</p>
+<p>Si vous scannez un livre déjà enregistré alors qu'un lieu et une étagère sont choisis, il est simplement <b>déplacé</b> à ce nouvel endroit (bouton <span class="btn">Annuler</span> pour le remettre où il était).</p>
+
+<h3>Sur l'ordinateur : douchette et Barcode to PC <span class="tag">Ordinateur</span></h3>
+<p>Une douchette (lecteur de codes-barres USB) ou l'application <b>Barcode to PC</b> sur le téléphone marchent partout dans la fenêtre : le code lu arrive dans l'écran d'ajout, et le livre est cherché comme avec la caméra. Barcode to PC peut fonctionner en mode clavier ou en mode « requête HTTP » (l'adresse à indiquer est affichée dans les Réglages du programme).</p>
+
+<!-- ================================================================ -->
+<h2 id="consulter">5. Consulter, chercher, trier</h2>
+<div class="side"><div>
+<p><b>Rechercher</b> : la barre en haut de la liste cherche dans le titre, l'auteur, l'éditeur, l'ISBN, l'étagère, la série et les étiquettes.</p>
+<p><b>Filtrer</b> : les boutons dessous filtrent par type, par lieu, par étagère, par statut de lecture (« Lecture : tous »), la liste d'envies et les livres prêtés. Le filtre « Sans couverture » montre ceux qui n'ont pas encore d'image.</p>
+<p><b>Trier</b> : par titre, auteur, année, étagère, derniers ajoutés, note, ou série et tome.</p>
+<p><b>La fiche</b> : touchez un élément pour voir sa fiche : couverture, informations, résumé, autres livres du même auteur et de la même étagère. Touchez le nom de l'auteur pour voir tous ses livres.</p>
+<ul>
+ <li><span class="btn">Modifier</span> ouvre le formulaire pour corriger ou compléter.</li>
+ <li><span class="btn">Supprimer</span> le met à la <a href="#corbeille">corbeille</a> (on peut le récupérer pendant 30 jours).</li>
+</ul>
+<p><b>Auteurs</b> : l'onglet Auteurs liste les auteurs de A à Z, avec leur nombre de livres. Un champ permet de chercher un auteur, et un bouton les trie par nombre de livres.</p>
+</div>
+<figure><img src="img/fiche.webp" alt="La fiche d'un livre avec la couverture, le statut de lecture et les informations" width="585" height="1170" loading="lazy"><figcaption>La fiche d'un livre</figcaption></figure>
+</div>
+
+<!-- ================================================================ -->
+<h2 id="lectures">6. Lectures, prêts, envies, séries</h2>
+<p><b>Mes lectures</b> : sur la fiche, choisissez <b>À lire</b>, <b>En cours</b> ou <b>Lu</b>, donnez une note de 1 à 5 étoiles et touchez <span class="btn">Écrire mon avis</span>. La date de lecture se remplit toute seule quand vous marquez un livre comme lu. Pour un DVD, on parle de « Vu », pour un CD de « Écouté ».</p>
+<p><b>Prêts</b> : dans le formulaire <span class="btn">Modifier</span>, remplissez « Prêté à » et, si vous voulez, la date de retour prévue. Les prêts en retard s'affichent en rouge dans la liste et dans les Stats ; le filtre « Prêtés » les regroupe.</p>
+<p><b>Liste d'envies</b> : cochez « Liste d'envies » dans le formulaire (ou sur l'écran d'ajout) pour un livre que vous voulez acheter. Ces livres ne comptent pas dans la bibliothèque. Le bouton « Liste d'envies » de la liste les montre. Une fois le livre acheté, décochez la case.</p>
+<p><b>Étiquettes</b> : des mots libres séparés par des virgules (par exemple « cadeau, à relire »), pour retrouver vos livres autrement.</p>
+
+<div class="side"><div>
+<h3>Séries et tomes manquants</h3>
+<p>Dans le formulaire, indiquez la <b>série</b> et le <b>numéro de tome</b> de chaque livre. Dans l'onglet <b>Auteurs</b>, touchez <span class="btn">Séries</span> : chaque série montre les tomes que vous avez, et en rouge ceux qui <b>manquent</b> entre le tome 1 et le plus grand tome que vous possédez.</p>
+<p>Le tri « Série et tome » de la liste range les tomes dans l'ordre.</p>
+</div>
+<figure><img src="img/series.webp" alt="L'onglet Séries avec un tome manquant signalé en rouge" width="585" height="1170" loading="lazy"><figcaption>Les séries et les tomes manquants</figcaption></figure>
+<figure><img src="img/envies.webp" alt="La liste d'envies" width="585" height="1170" loading="lazy"><figcaption>La liste d'envies</figcaption></figure>
+</div>
+
+<!-- ================================================================ -->
+<h2 id="couvertures">7. Couvertures</h2>
+<p>L'application cherche toute seule, en arrière-plan, les couvertures qui manquent, dès que l'appareil est connecté à Internet. Les vignettes apparaissent dans la liste au fur et à mesure.</p>
+<p>Réglages › <b>Couvertures</b> montre l'avancement et propose <span class="btn">Rechercher les couvertures manquantes</span> et <span class="btn">Voir les livres sans couverture</span>.</p>
+<p><b>Changer une couverture</b> : touchez la couverture dans la fiche (ou <span class="btn">Modifier</span>, rubrique « Image de couverture ») :</p>
+<ul>
+ <li><span class="btn">Chercher sur Amazon</span> ou <span class="btn">Chercher dans Google Images</span> ouvre le navigateur. Appuyez longuement sur l'image, puis « Copier l'image ».</li>
+ <li>Revenez dans l'application, touchez le cadre « Touchez ici, puis Coller » et choisissez <span class="btn">Coller</span>.</li>
+ <li><span class="btn">Choisir une image du téléphone…</span> prend une photo de votre galerie ; <span class="btn">Retirer l'image</span> l'enlève.</li>
+</ul>
+<p><span class="tag">Ordinateur</span> Les couvertures du programme PC sont rangées dans le dossier <b>Couvertures</b>, à côté du fichier des livres. Elles sont envoyées au téléphone par l'échange (<a href="#synchro">chapitre 14</a>).</p>
+
+<!-- ================================================================ -->
+<h2 id="rangement">8. Bibliothèques, lieux et étagères</h2>
+<div class="side"><div>
+<h3>Lieux et étagères</h3>
+<p>Un <b>lieu</b> est une maison ou une pièce (par exemple « Maison », « Bureau », « Vacances »). Une <b>étagère</b> appartient à un lieu : par exemple A03 = meuble A, étagère 03.</p>
+<p>Réglages › <b>Lieux et étagères</b> montre vos lieux, leurs étagères et le nombre de livres. <span class="btn">+ Nouveau lieu…</span> et <span class="btn">+ Nouvelle étagère…</span> les créent à l'avance, avant d'y ranger des livres. Un lieu ou une étagère vide peut être retiré avec ×.</p>
+<p>Vous pouvez aussi les créer directement dans les listes de choix de l'écran d'ajout ou de la fiche.</p>
+<p>L'onglet <b>Étagères</b> montre vos étagères groupées par lieu puis par meuble, avec le nombre de livres. Touchez une étagère pour voir ses livres. Les boutons en haut choisissent le lieu.</p>
+</div>
+<figure><img src="img/etageres.webp" alt="L'onglet Étagères, groupé par lieu et par meuble" width="585" height="1170" loading="lazy"><figcaption>L'onglet Étagères</figcaption></figure>
+</div>
+
+<h3>Plusieurs bibliothèques</h3>
+<p>Vous pouvez séparer vos livres en plusieurs <b>bibliothèques</b> indépendantes, par exemple Principale et Secondaire, ou Privée et Professionnelle. Chacune a ses livres, ses étagères, ses statistiques et sa liste d'envies.</p>
+<ul>
+ <li>Réglages › <b>Bibliothèques</b> › <b>Nouvelle bibliothèque</b> : tapez son nom, puis <span class="btn">Créer</span>. Elle s'ouvre, vide.</li>
+ <li><span class="btn">Renommer</span> change le nom de la bibliothèque ouverte ; <span class="btn">Supprimer…</span> l'efface avec ses livres, après confirmation. Faites une sauvegarde avant.</li>
+ <li>Pour changer de bibliothèque, touchez son nom dans Réglages, ou utilisez le menu en haut de « Mes livres ».</li>
+</ul>
+
+<!-- ================================================================ -->
+<h2 id="inventaire">9. Inventaire d'une étagère</h2>
+<div class="side"><div>
+<p>Pour vérifier qu'une étagère contient bien ce qu'elle devrait :</p>
+<ol>
+ <li>Onglet <b>Étagères</b> › <span class="btn">📋 Faire l'inventaire d'une étagère</span>.</li>
+ <li>Choisissez le lieu et l'étagère, puis <span class="btn">Commencer l'inventaire</span>. La date du dernier inventaire de cette étagère est rappelée.</li>
+ <li>Touchez <span class="btn">📷 Scanner les livres de cette étagère</span> et scannez chaque livre posé dessus. Vous pouvez aussi toucher la case d'un livre pour le marquer présent.</li>
+ <li>Un livre scanné qui était rangé ailleurs est <b>déplacé</b> sur cette étagère.</li>
+ <li>Touchez <span class="btn">Terminer l'inventaire</span>. Pour les livres non trouvés, choisissez <span class="btn">Les laisser</span> ou <span class="btn">Les retirer de l'étagère</span> (ils restent dans la bibliothèque, sans étagère).</li>
+</ol>
+<p>L'inventaire peut être interrompu : un bandeau « Inventaire en cours » sur l'écran de scan permet d'y revenir. <span class="btn">Abandonner sans rien changer</span> l'annule.</p>
+</div>
+<figure><img src="img/inventaire.webp" alt="L'inventaire en cours : livres à vérifier et livres présents" width="585" height="1170" loading="lazy"><figcaption>Un inventaire en cours</figcaption></figure>
+</div>
+
+<!-- ================================================================ -->
+<h2 id="stats">10. Statistiques</h2>
+<div class="side"><div>
+<p>L'onglet <b>Stats</b> résume votre bibliothèque : nombre d'éléments, d'auteurs et de pages, livres prêtés, lectures (lus, dont cette année, en cours, à lire), note moyenne, liste d'envies.</p>
+<p>Il montre aussi les <b>prêts en retard</b>, et la répartition par type, par lieu, par genre et par décennie de parution.</p>
+</div>
+<figure><img src="img/stats.webp" alt="L'écran des statistiques" width="585" height="1170" loading="lazy"><figcaption>Les statistiques</figcaption></figure>
+</div>
+
+<!-- ================================================================ -->
+<h2 id="corbeille">11. Corbeille et doublons</h2>
+<div class="side"><div>
+<h3>Corbeille</h3>
+<p>Un élément supprimé n'est pas effacé tout de suite : il va dans la <b>corbeille</b> et y reste <b>30 jours</b>. Réglages › <b>Corbeille</b> › <span class="btn">Ouvrir la corbeille</span> :</p>
+<ul>
+ <li><span class="btn">Restaurer</span> le remet dans la bibliothèque, à sa place ;</li>
+ <li><span class="btn">Effacer</span> le supprime tout de suite et pour toujours ;</li>
+ <li><span class="btn">Vider la corbeille</span> efface tout son contenu, après confirmation.</li>
+</ul>
+<p>Si le téléphone est relié à l'ordinateur, la mise à la corbeille et la restauration passent aussi de l'un à l'autre.</p>
+<h3>Doublons</h3>
+<p>Réglages › <b>Doublons</b> › <span class="btn">Rechercher les doublons possibles</span> : même ISBN, ou même titre et même auteur (malgré les accents, majuscules ou petites fautes). Pour chaque paire, vous choisissez de garder l'un (il récupère ce qui manquait dans l'autre : ISBN, éditeur, résumé…, l'autre va à la corbeille) ou d'indiquer « deux livres différents » (la paire ne sera plus proposée).</p>
+</div>
+<figure><img src="img/corbeille.webp" alt="La corbeille avec un livre supprimé, et les boutons Restaurer et Effacer" width="585" height="1170" loading="lazy"><figcaption>La corbeille</figcaption></figure>
+</div>
+
+<!-- ================================================================ -->
+<h2 id="sauvegarde">12. Sauvegarder et reprendre</h2>
+<div class="note"><p>Activez la sauvegarde dès le début : c'est elle qui vous permet de retrouver vos livres si le téléphone est perdu, cassé ou changé.</p></div>
+<h3>Sauvegarde automatique <span class="tag">Android</span></h3>
+<p>Réglages › <b>Sauvegarde</b> › <span class="btn">Activer la sauvegarde automatique</span> : choisissez une fois un endroit (Google Drive, Dropbox, OneDrive ou un dossier du téléphone) et touchez <span class="btn">Enregistrer</span>. Ensuite, chaque ajout ou modification y est copié tout seul, gratuitement. Le fichier contient toutes vos bibliothèques ; son nom se termine par « sauvegarde ». Si une sauvegarde échoue, un bandeau vous prévient dans la liste.</p>
+<p><span class="tag">Ordinateur</span> Le programme garde lui-même ses livres dans un fichier de l'ordinateur et en fait des copies de sécurité.</p>
+<h3>Copie à la main <span class="tag">tous</span></h3>
+<ul>
+ <li><span class="btn">Envoyer une copie (Google Drive, Dropbox, e-mail…)</span> : sur iPhone, choisissez « Enregistrer dans Fichiers » ou votre Drive.</li>
+ <li><span class="btn">Enregistrer une copie dans un dossier…</span></li>
+ <li>Avec plusieurs bibliothèques, choisissez d'abord « Cette bibliothèque » ou « Toutes les bibliothèques ».</li>
+</ul>
+<div class="warn"><p><span class="tag">iPhone / web</span> Il n'y a pas de sauvegarde automatique dans la version web : faites une copie à la main régulièrement, par exemple après chaque séance de rangement. Un rappel s'affiche dans la liste quand la dernière copie est ancienne.</p></div>
+<h3>Reprendre une sauvegarde</h3>
+<p>Sur un nouveau téléphone, ou après une réinstallation : installez l'application, puis Réglages › Sauvegarde › <span class="btn">Reprendre une sauvegarde…</span> et choisissez le fichier (dans Google Drive, Dropbox, OneDrive, Fichiers ou sur le téléphone). Aucun abonnement n'est nécessaire.</p>
+<div class="note"><p>Prenez le fichier <b>le plus récent</b> : celui de la sauvegarde automatique (« …sauvegarde »). La reprise <b>ajoute</b> les livres du fichier à ceux déjà présents ; pour repartir exactement du fichier, effacez d'abord la bibliothèque (Réglages › Zone dangereuse).</p></div>
+
+<!-- ================================================================ -->
+<h2 id="echanges">13. Excel, Goodreads, Babelio (CSV)</h2>
+<p>Réglages › <b>Échanger avec d'autres applications</b> :</p>
+<ul>
+ <li><span class="btn">Exporter la liste pour Excel (.csv)</span> : un tableau de tous vos livres, à ouvrir dans Excel, LibreOffice ou Google Sheets.</li>
+ <li><span class="btn">Importer un fichier .csv (Goodreads, Babelio, Excel…)</span> : l'import reconnaît les colonnes habituelles (titre, auteur, ISBN, éditeur, année, pages, note, statut de lecture lu / en cours / à lire, étagères ou étiquettes, avis, date d'ajout). Les livres déjà présents (même titre et auteur, ou même ISBN) ne sont pas ajoutés deux fois.</li>
+</ul>
+<p>Pour récupérer vos livres depuis <b>Goodreads</b> : sur le site goodreads.com, menu My Books › Import and export › <b>Export Library</b>, puis importez le fichier obtenu. Depuis <b>Babelio</b> : Mon profil › Exporter ma bibliothèque.</p>
+<h3>Le tableau Excel du PC <span class="tag">Ordinateur</span></h3>
+<p>Le programme tient à jour un fichier <b>Bibliotheque-inventaire.xlsx</b> que vous pouvez ouvrir et modifier dans Excel. Après vos modifications, enregistrez et fermez le fichier dans Excel : le programme propose alors <span class="btn">Importer les modifications Excel</span> et applique vos changements.</p>
+
+<!-- ================================================================ -->
+<h2 id="synchro">14. Téléphone et ordinateur ensemble <span class="tag">Android</span> <span class="tag">Ordinateur</span></h2>
+<p>Si vous utilisez à la fois l'application Android et le programme Bibliothèque de l'ordinateur, ils peuvent partager les mêmes livres : ce que vous changez d'un côté arrive de l'autre. <b>L'ordinateur fait foi</b> : en cas de différence, c'est sa version qui compte. La version web (iPhone) ne fait pas cet échange.</p>
+<p>L'ordinateur et le téléphone doivent utiliser <b>le même moyen</b> d'échange. Sur l'ordinateur, choisissez-le dans Réglages › <b>Ordinateur</b> (dossier d'échange) ; sur le téléphone, dans Réglages › <b>Ordinateur</b>.</p>
+
+<h3>Par un cloud (Google Drive, OneDrive, Dropbox…)</h3>
+<ol>
+ <li>Sur l'ordinateur, Réglages › Ordinateur : choisissez le dossier partagé (le programme propose les clouds installés). Il y dépose le fichier <b>Bibliotheque-donnees.json</b>.</li>
+ <li>Sur le téléphone, Réglages › Ordinateur › touchez le même cloud (« Par Google Drive »…).</li>
+ <li>Étape 1 : dans le cloud, ouvrez le dossier « Bibliotheque » et touchez le fichier <b>Bibliotheque-donnees.json</b>.</li>
+ <li>Étape 2 : touchez <span class="btn">Créer le fichier d'échange</span> et enregistrez-le dans le même dossier (il s'appelle <b>modif-telephone-apk.json</b>).</li>
+</ol>
+<div class="warn"><p>Ne supprimez pas les fichiers « Bibliotheque-donnees.json » et « modif-telephone-apk.json » du dossier : c'est par eux que passent les échanges.</p></div>
+
+<h3>Par le Wi-Fi de la maison (sans cloud)</h3>
+<ol>
+ <li>Sur l'ordinateur, ouvrez le programme Bibliothèque et cochez <b>« Synchro par le Wi-Fi local »</b> dans ses Réglages. Un code à 6 chiffres s'affiche.</li>
+ <li>Sur le téléphone, connecté au même Wi-Fi : Réglages › Ordinateur › <span class="btn">Par le Wi-Fi de la maison</span>. L'application cherche l'ordinateur (ou tapez l'adresse affichée sur l'ordinateur).</li>
+ <li>Tapez le code à 6 chiffres et touchez <span class="btn">Relier</span>.</li>
+</ol>
+<p>L'échange se fait alors quand le téléphone et l'ordinateur sont sur le même Wi-Fi et que le programme est ouvert.</p>
+
+<h3>Ensuite</h3>
+<ul>
+ <li>L'échange se fait à l'ouverture de l'application, puis toutes les 2 minutes. <span class="btn">Synchroniser maintenant</span> le fait tout de suite.</li>
+ <li>Vos ajouts, modifications, mises à la corbeille et couvertures passent dans les deux sens.</li>
+ <li><span class="btn">Arrêter</span> coupe la liaison ; les livres restent sur le téléphone.</li>
+</ul>
+
+<!-- ================================================================ -->
+<h2 id="reglages">15. Les Réglages</h2>
+<div class="side"><div>
+<p>Les Réglages sont rangés en quatre rubriques. Touchez une ligne pour l'ouvrir ; celles que vous avez ouvertes restent ouvertes la fois suivante.</p>
+<ul>
+ <li><b>Ma bibliothèque</b> : Bibliothèques · Lieux et étagères · Couvertures · Doublons · Corbeille</li>
+ <li><b>Ordinateur et sauvegardes</b> : Ordinateur · Sauvegarde · Échanger avec d'autres applications</li>
+ <li><b>Affichage</b> : Apparence (comme le téléphone, clair ou sombre) · Langue</li>
+ <li><b>Aide et divers</b> : Aide (ce manuel, revoir la présentation) · CD de musique (clé Discogs) · Zone dangereuse</li>
+</ul>
+<p><b>Langue</b> : Automatique (la langue de l'appareil), Français, English, Deutsch, Español, Italiano, Nederlands, Português et 日本語. Vos titres, auteurs et notes ne sont jamais traduits.</p>
+<p><b>Zone dangereuse</b> : <span class="btn">Effacer toute la bibliothèque…</span> vide la bibliothèque ouverte, après confirmation. Si elle est reliée à l'ordinateur, la liaison est d'abord coupée, pour que les livres de l'ordinateur ne soient pas effacés.</p>
+<p>Le numéro de version de l'application est indiqué tout en bas des Réglages.</p>
+</div>
+<figure><img src="img/reglages.webp" alt="Les Réglages rangés en rubriques" width="585" height="1170" loading="lazy"><figcaption>Les Réglages</figcaption></figure>
+</div>
+
+<!-- ================================================================ -->
+<h2 id="faq">16. Questions fréquentes</h2>
+<details><summary>Le code-barres n'est pas lu.</summary><p>Rapprochez ou éloignez un peu l'appareil (10 à 15 cm), évitez les reflets, gardez le code bien droit dans le cadre. Sinon, tapez les 13 chiffres écrits sous le code-barres.</p></details>
+<details><summary>L'application n'a pas accès à l'appareil photo.</summary><p><span class="tag">Android</span> Paramètres du téléphone › Applications › Ma Bibliothèque › Autorisations › Appareil photo › Autoriser.</p><p><span class="tag">iPhone</span> Réglages de l'iPhone › Safari › Appareil photo › Autoriser (ou « Demander »). Ouvrez bien l'application depuis son icône sur l'écran d'accueil.</p></details>
+<details><summary>Mon livre n'est pas trouvé par son ISBN.</summary><p>C'est fréquent pour les petits éditeurs et les livres anciens. Tapez le titre dans la fiche qui s'ouvre et touchez « Chercher sur Internet avec ce titre ». Sur iPhone, la recherche se limite à Google Books et Open Library : un livre introuvable sur iPhone l'est parfois sur Android ou sur l'ordinateur (BnF, Amazon).</p></details>
+<details><summary>Faut-il Internet ?</summary><p>Non pour consulter et modifier vos livres. Oui pour trouver un livre par son ISBN ou son titre, chercher les couvertures et échanger avec l'ordinateur.</p></details>
+<details><summary>Où sont mes livres ?</summary><p><span class="tag">Android</span> Dans le dossier privé de l'application, sur le téléphone. <span class="tag">iPhone / web</span> Dans la mémoire du navigateur de l'appareil. <span class="tag">Ordinateur</span> Dans le fichier Bibliotheque-donnees.json, à côté du programme. Rien n'est envoyé ailleurs, sauf vers la sauvegarde ou le dossier d'échange que vous avez choisis.</p></details>
+<details><summary>Je change de téléphone.</summary><p>Sur l'ancien, vérifiez que la sauvegarde automatique est récente (Réglages › Sauvegarde), ou faites une copie à la main. Sur le nouveau, installez l'application, puis Réglages › Sauvegarde › Reprendre une sauvegarde… et choisissez le fichier.</p></details>
+<details><summary>J'ai supprimé un livre par erreur.</summary><p>Réglages › Corbeille › Ouvrir la corbeille, puis « Restaurer ». Les éléments y restent 30 jours.</p></details>
+<details><summary>Un livre apparaît deux fois.</summary><p>Utilisez Réglages › Doublons, ou supprimez le doublon depuis sa fiche › Supprimer.</p></details>
+<details><summary>Des lettres bizarres apparaissent (« Ã© » au lieu de « é »).</summary><p>Depuis la version 6.9, ces accents abîmés sont corrigés tout seuls à l'ouverture, sur le téléphone comme sur l'ordinateur. Installez une version récente.</p></details>
+<details><summary>Une modification faite sur le téléphone n'arrive pas sur l'ordinateur.</summary><p>Ouvrez le programme sur l'ordinateur et attendez quelques secondes, puis touchez « Synchroniser maintenant » sur le téléphone. Vérifiez que les deux utilisent le même moyen d'échange (même cloud, ou même Wi-Fi).</p></details>
+<details><summary>Le fichier Installer-vNN.bat ne fait rien.</summary><p>Tous les fichiers (les morceaux part1, part2… et le .bat) doivent être copiés ensemble dans le dossier du programme sur l'ordinateur, pas lancés depuis Google Drive. Faites ensuite un clic droit sur le .bat › Exécuter en tant qu'administrateur.</p></details>
+<details><summary>Sur iPhone, mes livres ont disparu.</summary><p>Les données du navigateur ont probablement été effacées (nettoyage de Safari, ou application ouverte dans un autre navigateur ou en navigation privée). Ouvrez l'application depuis son icône, puis Réglages › Sauvegarde › Reprendre une sauvegarde… avec votre dernière copie.</p></details>
+
+</main>
+<footer>
+<p>Ma Bibliothèque · manuel de la version 7.1 · décembre 2026. Ce manuel est aussi accessible depuis l'application : Réglages › Aide et divers › Aide › <b>Lire le manuel d'utilisation</b>.</p>
+<p><a href="../">Ouvrir la version web</a> · <a href="#sommaire">Retour au sommaire</a></p>
+</footer>
+<a class="up" href="#" aria-label="Haut de la page">↑</a>
+</body></html>
