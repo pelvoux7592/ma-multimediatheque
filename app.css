@@ -184,6 +184,25 @@ ul.lastscan input.ls-ray{width:110px;cursor:text;font:inherit;font-size:13px;col
 .ls-f .combo-list li{padding:9px 12px}
 .combo-new{color:var(--accent);font-weight:600;border-top:1px solid var(--line)}
 .combo-new:first-child{border-top:0}
+/* v7.1 : corbeille */
+.trash,.invlist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.trrow{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:6px}
+.trt{display:flex;flex-direction:column;gap:2px}.trt span{color:var(--muted);font-size:14px}.trt small{color:var(--muted);font-size:12px}
+.trbar{justify-content:flex-start;margin:0}
+/* v7.1 : inventaire d'étagère */
+.invchip{text-decoration:none;color:inherit;font-weight:600}
+.invbanner{text-decoration:none;display:block;border-color:var(--accent);background:var(--accent-soft);color:inherit}
+.invsel{gap:8px;flex-wrap:wrap;margin:6px 0 10px}
+.invhead{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap;font-size:20px;margin:4px 0 10px}
+.invcount{font-size:15px;color:var(--muted)}
+.invrow{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 12px}
+.invrow a{display:flex;flex-direction:column;gap:2px;color:inherit;text-decoration:none;min-width:0;flex:1}
+.invrow a span{color:var(--muted);font-size:14px}
+.invrow.ok{opacity:.75}
+.invck{flex:none;width:34px;height:34px;border-radius:8px;border:2px solid var(--line);background:var(--paper);font-size:20px;font-weight:700;color:var(--accent);display:flex;align-items:center;justify-content:center;cursor:pointer}
+.invck[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft)}
+.invform .section{margin-top:14px}
+#inv-cancel{margin-top:6px}
 /* Layout : appli téléphone, une colonne, en-tête collant + barre d'onglets en bas ; codes d'étagère en mono ocre comme des étiquettes */
 :root{
   --paper:#F3F5F1; --card:#FFFFFF; --ink:#1B2420; --muted:#5B6862; --line:#DCE2DC;

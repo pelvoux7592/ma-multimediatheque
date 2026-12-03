@@ -86,7 +86,7 @@ const safeUrl=u=>/^(https:\/\/|data:image\/(jpeg|png|webp);base64,)/.test(u||'')
 let data=store.load();
 let books=[],byId=new Map(),authors=new Map(),GENRES=[],LIEUX=[],TAGS=[],SERIES=new Map();
 function load(){
-  books=Object.keys(data).map(id=>{const v=data[id]||{};const b={id};FIELDS.forEach(f=>b[f]=String(v[f]==null?'':v[f]).trim());
+  books=Object.keys(data).filter(id=>!(data[id]&&data[id].corbeille)).map(id=>{const v=data[id]||{};const b={id};FIELDS.forEach(f=>b[f]=String(v[f]==null?'':v[f]).trim());
     /* couverture de l'ordinateur (petite image ajoutée par le programme PC) sauf image choisie à la main */
     if(!/^data:/.test(b.couverture)&&/^data:image\//.test(v.couvPC||''))b.couverture=v.couvPC;
     b.type=typeOf(b);b.rayon=b.emplacement;b.titre=b.titre||'(sans titre)';b.akey=authorKey(b.auteur);b.tags=splitTags(b.etiquettes);b.skey=norm(b.serie).trim();b.retard=!!(b.pretA&&b.retourPrevu&&b.retourPrevu<today());
@@ -360,7 +360,7 @@ function renderFiche(b){
   cvEl.addEventListener('click',e=>{if(!e.target.closest('.cover-img,.cover-art'))return;goCover=true;location.hash='modifier-'+b.id});
   $('fdel').onclick=()=>{$('fdelq').hidden=false;$('fdel').hidden=true};
   $('fdelno').onclick=()=>{$('fdelq').hidden=true;$('fdel').hidden=false};
-  $('fdelyes').onclick=()=>{delete data[b.id];persist();toast(ty==='livre'?'Livre supprimé':'Élément supprimé');if(prevView&&history.length>1)history.back();else location.replace('#livres')};
+  $('fdelyes').onclick=()=>{trashBook(b.id);toast('Mis à la corbeille (Réglages › Corbeille)');if(prevView&&history.length>1)history.back();else location.replace('#livres')};
   const sl=$('serlink');if(sl)sl.onclick=()=>goList({serie:b.skey,tri:'tome'});
   $('v-fiche').querySelectorAll('[data-tag]').forEach(x=>x.onclick=()=>goList({tag:x.dataset.tag}));
   const upd=(f,msg)=>{const r=data[b.id];Object.entries(f).forEach(([k,v])=>{if(v)r[k]=v;else delete r[k]});persist();if(msg)toast(msg);renderFiche(byId.get(b.id))};
@@ -375,7 +375,8 @@ function shelfGroup(c){return /^[A-Za-z]\d/.test(c)?c[0].toUpperCase():''}
 function renderRayons(){
   $('vtitle').textContent='Étagères';
   const multi=LIEUX.length>1;
-  $('toolbar').innerHTML=multi?`<div class="row">${LIEUX.map(l=>`<a class="chip" href="#rl-${encodeURIComponent(l)}" data-jump="${esc(l)}">${esc(l)} · ${books.filter(b=>b.lieu===l).length}</a>`).join('')}</div>`:'';
+  const invb=`<a class="chip invchip" href="#inventaire">📋 <span>${invGet()?'Inventaire en cours':'Faire l\'inventaire d\'une étagère'}</span></a>`;
+  $('toolbar').innerHTML=multi?`<div class="row">${invb}${LIEUX.map(l=>`<a class="chip" href="#rl-${encodeURIComponent(l)}" data-jump="${esc(l)}">${esc(l)} · ${books.filter(b=>b.lieu===l).length}</a>`).join('')}</div>`:`<div class="row">${invb}</div>`;
   if(!books.length){$('vsub').textContent='';$('v-rayons').innerHTML=`<div class="empty">Aucun livre pour l'instant.</div>`;return}
   /* une étagère = le couple lieu + nom : deux lieux peuvent avoir une étagère du même nom */
   const places=multi?[...LIEUX.filter(l=>books.some(b=>b.lieu===l)),...(books.some(b=>!b.lieu||!LIEUX.includes(b.lieu))?['']:[])]:[null];
@@ -538,7 +539,7 @@ function bindPlaces(){const box=$('placesbox');if(!box)return;const redraw=()=>{
 }
 /* Réglages rangés : quatre paragraphes, et dans chacun des rubriques repliables (on retrouve ouvertes celles qu'on a ouvertes) */
 document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('[data-open]');if(a){const o=new Set(pref.get('rgopen',[]));o.add(a.dataset.open);pref.set('rgopen',[...o])}},true);
-const RGROUPS=[['Ma bibliothèque',['Bibliothèques','Lieux et étagères','Couvertures','Doublons']],
+const RGROUPS=[['Ma bibliothèque',['Bibliothèques','Lieux et étagères','Couvertures','Doublons','Corbeille']],
   ['Ordinateur et sauvegardes',['Ordinateur','Sauvegarde',"Échanger avec d'autres applications"]],
   ['Affichage',['Apparence','Langue']],['Aide et divers',['Aide','Zone dangereuse']]];
 function groupReglages(){
@@ -596,6 +597,9 @@ function renderReglages(){
    <div class="section">Doublons</div>
    <a class="more" href="#doublons" style="margin:0;text-decoration:none;color:inherit;text-align:center">Rechercher les doublons possibles</a>
    <p class="note" style="margin:0">Même ISBN, ou même titre et même auteur (malgré les accents, majuscules ou petites fautes). Vous choisissez pour chaque paire.</p>
+   <div class="section">Corbeille</div>
+   <a class="more" href="#corbeille" style="margin:0;text-decoration:none;color:inherit;text-align:center"><span>Ouvrir la corbeille</span> · ${trashList().length}</a>
+   <p class="note" style="margin:0">Les éléments supprimés y restent 30 jours : vous pouvez les remettre dans la bibliothèque.</p>
    <div class="section">Échanger avec d'autres applications</div>
    <button class="more" id="exp-csv" style="margin:0">Exporter la liste pour Excel (.csv)</button>
    <button class="more" id="imp-csv" style="margin:0">Importer un fichier .csv (Goodreads, Babelio, Excel…)</button>
@@ -731,7 +735,7 @@ function importBackup(){
    y ajoute ses propres modifications pas encore prises en compte, et les écrit dans modif-telephone-apk.json,
    que le programme de l'ordinateur (version 32 ou plus) applique. */
 const SYNC_OK=NATIVE&&typeof Appli.syncRead==='function';
-const PCF=FIELDS.concat(['prix','luCP']);
+const PCF=FIELDS.concat(['prix','luCP','corbeille']);
 function syncInfo(){try{return SYNC_OK?JSON.parse(Appli.syncInfo()||'{}'):{}}catch(e){return {}}}
 function syncLib(){const s=lib.synchro;return s&&lib.bibliotheques.find(b=>b.id===s.lib)||null}
 let syncSnap=null,syncBusy=false,pushT=null;
@@ -914,14 +918,14 @@ function renderDoublons(){
   $('dup-back').onclick=()=>{location.hash='reglages'};
   $('v-reglages').querySelectorAll('.duppair').forEach(el=>{const A=el.dataset.a,B=el.dataset.b;
     el.querySelectorAll('[data-keep]').forEach(bt=>bt.onclick=()=>{const k=bt.dataset.keep,o=k===A?B:A;const K=data[k],O=data[o];if(!K||!O)return;
-      FIELDS.forEach(f=>{if(!String(K[f]||'').trim()&&String(O[f]||'').trim())K[f]=O[f]});delete data[o];persist();toast('Doublon supprimé');renderDoublons()});
+      FIELDS.forEach(f=>{if(!String(K[f]||'').trim()&&String(O[f]||'').trim())K[f]=O[f]});data[o].corbeille=today();persist();toast('Doublon mis à la corbeille');renderDoublons()});
     el.querySelector('[data-notdup]').onclick=()=>{const l=pref.get('pasdoublon',[]);l.push(pairKey(A,B));pref.set('pasdoublon',l);renderDoublons()}});
 }
 
 /* ===== Plusieurs bibliothèques ===== */
 const multi=()=>lib.bibliotheques.length>1;
 function libSelHtml(){if(!multi())return '';
-  return `<select class="fldin libsel" id="libsel" aria-label="Bibliothèque" translate="no">${lib.bibliotheques.map(b=>`<option value="${esc(b.id)}" ${b.id===lib.actif?'selected':''}>${esc(b.nom)} (${Object.keys(b.livres).length})</option>`).join('')}</select>`}
+  return `<select class="fldin libsel" id="libsel" aria-label="Bibliothèque" translate="no">${lib.bibliotheques.map(b=>`<option value="${esc(b.id)}" ${b.id===lib.actif?'selected':''}>${esc(b.nom)} (${nLive(b.livres)})</option>`).join('')}</select>`}
 function bindLibSel(){const s=$('libsel');if(s)s.onchange=()=>switchLib(s.value)}
 function switchLib(id,stay){if(!lib.bibliotheques.some(b=>b.id===id))return;
   lib.actif=id;data=activeLib().livres;store.save();load();
@@ -931,7 +935,7 @@ const newLibId=()=>'b'+Date.now().toString(36)+Math.random().toString(36).slice(
 const sameName=(a,b)=>norm(a).trim()===norm(b).trim();
 function libsHtml(){
   const a=activeLib();
-  return `<div class="libs">${lib.bibliotheques.map(b=>{const n=Object.keys(b.livres).length;return `<button type="button" class="librow" data-lib="${esc(b.id)}" aria-pressed="${b.id===lib.actif}"><span class="ln" translate="no">${esc(b.nom)}</span><small>${n} livre${n>1?'s':''}</small></button>`}).join('')}</div>
+  return `<div class="libs">${lib.bibliotheques.map(b=>{const n=nLive(b.livres);return `<button type="button" class="librow" data-lib="${esc(b.id)}" aria-pressed="${b.id===lib.actif}"><span class="ln" translate="no">${esc(b.nom)}</span><small>${n} livre${n>1?'s':''}</small></button>`}).join('')}</div>
    ${multi()?`<p class="note" style="margin:0">Touchez une bibliothèque pour l'ouvrir. Chacune a ses propres livres, étagères, statistiques et liste d'envies.</p>`:''}
    <div class="formbar" style="justify-content:flex-start;margin:0"><button type="button" class="ghostbtn" id="lib-new">Nouvelle bibliothèque</button><button type="button" class="ghostbtn" id="lib-ren">Renommer</button>${multi()?`<button type="button" class="linkbtn" id="lib-del">Supprimer…</button>`:''}</div>
    <div id="lib-form" hidden><input class="fldin" id="lib-name" maxlength="40" placeholder="Nom de la bibliothèque" aria-label="Nom de la bibliothèque"><div class="formbar" style="margin-top:8px"><button type="button" class="ghostbtn" id="lib-cancel">Annuler</button><button type="button" class="primary" id="lib-ok">Créer</button></div></div>
@@ -1069,15 +1073,16 @@ function show(name,arg){
   document.querySelectorAll('nav.tabs a').forEach(a=>{if(a.dataset.tab===tab)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
   if(name==='livres'){$('vtitle').textContent='Mes livres';toolbarLivres();renderList()}
   else if(name==='fiche')renderFiche(arg);
-  else if(name==='rayons')renderRayons();
+  else if(name==='rayons'&&arg!=='inventaire')renderRayons();
   else if(name==='auteurs')renderAuteurs();
   else if(name==='stats')renderStats();
   else if(name==='form')renderForm(arg);
   else if(name==='scan')renderScan();
-  else if(name==='reglages'){if(arg==='doublons')renderDoublons();else renderReglages()}
+  else if(name==='reglages'){if(arg==='doublons')renderDoublons();else if(arg==='corbeille')renderCorbeille();else renderReglages()}
+  else if(name==='rayons'&&arg==='inventaire')renderInventaire();
   if(name!=='fiche'&&name!=='form'&&name!=='scan')prevView=name;
   current=name;
-  window.scrollTo(0,(name==='fiche'||name==='form'||name==='scan'||arg==='doublons')?0:(scrollPos[name]||0));
+  window.scrollTo(0,(name==='fiche'||name==='form'||name==='scan'||arg==='doublons'||arg==='corbeille'||arg==='inventaire')?0:(scrollPos[name]||0));
 }
 function route(){
   const h=decodeURIComponent(location.hash.slice(1));
@@ -1086,6 +1091,8 @@ function route(){
   if(h==='ajouter')return show('form',null);
   if(h==='scanner')return show('scan');
   if(h==='doublons')return show('reglages','doublons');
+  if(h==='corbeille')return show('reglages','corbeille');
+  if(h==='inventaire')return show('rayons','inventaire');
   show(['livres','rayons','auteurs','stats','reglages'].includes(h)?h:'livres');
 }
 window.addEventListener('hashchange',route);
@@ -1094,7 +1101,8 @@ window.retourAndroid=function(){
   if(introOpen()){closeIntro();return true}
   if(current==='livres'&&(st.type||st.q||st.lieu||st.genre||st.rayon!==null||st.auteur||st.decennie!==null||st.pret||st.statut||st.tag||st.serie!==null||st.envie||st.retard||st.sanscouv)){goList({});return true}
   if(current==='livres'||!location.hash||location.hash==='#livres')return false;
-  if(location.hash==='#doublons'){location.hash='reglages';return true}
+  if(location.hash==='#doublons'||location.hash==='#corbeille'){location.hash='reglages';return true}
+  if(location.hash==='#inventaire'){location.hash='rayons';return true}
   if(['rayons','auteurs','stats','reglages'].includes(current)){location.hash='livres';return true}
   history.back();return true;
 };
@@ -1228,7 +1236,79 @@ function addType(){const t=pref.get('addtype','livre');return TYPES[t]?t:'livre'
 const ADDT={livre:'Ajouter un livre',bd:'Ajouter une BD',dvd:'Ajouter un DVD',cd:'Ajouter un CD',cdrom:'Ajouter un CD-ROM'};
 function genreOpts(t,v){const L=TGEN[t]||Object.keys(GCOL);return `<option value="">—</option>${L.map(g=>`<option ${v===g?'selected':''}>${esc(g)}</option>`).join('')}${v&&!L.includes(v)?`<option selected>${esc(v)}</option>`:''}`}
 function statutOpts(t,v){return `<option value="">—</option>${Object.entries(stMap(t)).map(([s2,l2])=>`<option value="${s2}" ${v===s2?'selected':''}>${l2}</option>`).join('')}`}
-function noteScan(id){const l=pref.get('derscans',[]).filter(x=>x!==id);l.unshift(id);pref.set('derscans',l.slice(0,40))}
+/* ===== Corbeille (v7.1) : un élément supprimé garde ses informations 30 jours ; champ « corbeille » = date de suppression, envoyé par la synchro ===== */
+const TRASH_DAYS=30;
+function nLive(L){let n=0;for(const k in L)if(!(L[k]&&L[k].corbeille))n++;return n}
+function trashBook(id){const d=data[id];if(!d)return;d.corbeille=today();persist()}
+function trashList(){return Object.keys(data).filter(id=>data[id]&&data[id].corbeille).map(id=>Object.assign({id},data[id])).sort((a,b)=>String(b.corbeille).localeCompare(String(a.corbeille)))}
+function purgeTrash(){const lim=new Date(Date.now()-TRASH_DAYS*864e5);const ls=lim.getFullYear()+'-'+String(lim.getMonth()+1).padStart(2,'0')+'-'+String(lim.getDate()).padStart(2,'0');
+  let n=0;lib.bibliotheques.forEach(x=>{for(const id in x.livres){const c=x.livres[id]&&x.livres[id].corbeille;if(c&&String(c)<ls){delete x.livres[id];n++}}});if(n)persist();return n}
+function renderCorbeille(){
+  $('vtitle').textContent='Corbeille';$('toolbar').innerHTML='';
+  const L=trashList();$('vsub').textContent=L.length?String(L.length):'';
+  const row=b=>`<li class="trrow" data-id="${esc(b.id)}"><div class="trt"><b translate="no">${esc(b.titre||'(sans titre)')}</b><span translate="no">${esc(b.auteur||'')}</span><small><span>Supprimé le</span> ${fmtDate(b.corbeille)}</small></div>
+    <div class="formbar trbar"><button type="button" class="ghostbtn" data-restore="${esc(b.id)}">Restaurer</button><button type="button" class="linkbtn" data-kill="${esc(b.id)}">Effacer</button></div></li>`;
+  $('v-reglages').innerHTML=`<div class="tools" style="padding-top:14px">
+    <div class="fiche-head" style="margin:0;padding:0"><a class="back" href="#reglages"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m15 18-6-6 6-6"/></svg>Réglages</a></div>
+    <p class="note">Les éléments supprimés restent ici 30 jours. Vous pouvez les remettre dans la bibliothèque, ou les effacer tout de suite.</p>
+    ${L.length?`<ul class="trash">${L.map(row).join('')}</ul>
+    <div class="danger"><button type="button" class="linkbtn" id="trempty">Vider la corbeille</button><div id="tremptyq" hidden><p>Effacer définitivement tout le contenu de la corbeille ?</p><div class="formbar"><button type="button" class="ghostbtn" id="tremptyno">Non</button><button type="button" class="dangerbtn" id="tremptyyes">Oui, tout effacer</button></div></div></div>`:`<div class="empty">La corbeille est vide.</div>`}</div>`;
+  const box=$('v-reglages');
+  box.querySelectorAll('[data-restore]').forEach(x=>x.onclick=()=>{const d=data[x.dataset.restore];if(d){delete d.corbeille;persist();toast('Remis dans la bibliothèque')}renderCorbeille()});
+  box.querySelectorAll('[data-kill]').forEach(x=>x.onclick=()=>{delete data[x.dataset.kill];persist();toast('Effacé définitivement');renderCorbeille()});
+  const e=$('trempty');if(e){e.onclick=()=>{$('tremptyq').hidden=false;e.hidden=true};$('tremptyno').onclick=()=>{$('tremptyq').hidden=true;e.hidden=false};
+    $('tremptyyes').onclick=()=>{trashList().forEach(b=>delete data[b.id]);persist();toast('Corbeille vidée');renderCorbeille()}}
+}
+
+/* ===== Inventaire d'une étagère (v7.1) : on scanne ou on coche les livres présents, puis on voit ceux qui manquent ===== */
+function invGet(){const v=pref.get('inv',null);return v&&typeof v==='object'&&v.rayon!=null?v:null}
+function invBooks(v){return books.filter(b=>!b.envie&&(b.lieu||'')===(v.lieu||'')&&b.rayon===v.rayon)}
+function invKey(v){return (v.lieu||'')+'|'+v.rayon}
+function invNote(id){const v=invGet();const d=data[id];if(!v||!d)return;if((d.lieu||'')===(v.lieu||'')&&String(d.emplacement||'').trim()===v.rayon&&!v.vus.includes(id)){v.vus.push(id);pref.set('inv',v)}
+  setTimeout(()=>{const el=$('s-inv');if(el)el.outerHTML=invBanner()},0)}
+function invBanner(){const v=invGet();if(!v)return '<div id="s-inv" hidden></div>';const all=invBooks(v);const n=all.filter(b=>v.vus.includes(b.id)).length;
+  return `<a class="alert invbanner" id="s-inv" href="#inventaire">📋 <span>Inventaire en cours</span> <b translate="no">${esc(v.rayon)}${v.lieu?' · '+esc(v.lieu):''}</b> : ${n} / ${all.length} · <span>Voir la liste</span></a>`}
+function renderInventaire(){
+  $('vtitle').textContent='Inventaire';$('toolbar').innerHTML='';
+  let v=invGet();
+  const lieu=v?v.lieu:(st.rlieu!=null?st.rlieu:(st.lieu||pref.get('lieu','')||LIEUX[0]||'')),rayon=v?v.rayon:(st.rayon||'');
+  const ls=[...LIEUX];if(lieu&&!ls.includes(lieu))ls.unshift(lieu);const rs=shelvesOf(lieu);
+  const dates=pref.get('invdates',{});
+  const opt=(x,cur)=>`<option value="${esc(x)}" translate="no" ${x===cur?'selected':''}>${esc(x)}</option>`;
+  let body='';
+  if(!v){$('vsub').textContent='';
+    body=`<p class="note">Choisissez l'étagère à vérifier. Ensuite, scannez chaque livre posé dessus (ou cochez-le dans la liste) : à la fin, vous voyez ceux qui manquent.</p>
+      <div class="row invsel"><select class="chip" id="inv-lieu" aria-label="Lieu">${LIEUX.length?'':'<option value="">Lieu : aucun</option>'}${ls.map(x=>opt(x,lieu)).join('')}</select>
+      <select class="chip" id="inv-ray" aria-label="Étagère"><option value="">Étagère…</option>${rs.map(x=>opt(x,rayon)).join('')}</select></div>
+      ${rayon&&dates[(lieu||'')+'|'+rayon]?`<p class="note"><span>Dernier inventaire de cette étagère</span> : ${fmtDate(dates[(lieu||'')+'|'+rayon])}</p>`:''}
+      <button type="button" class="primary" id="inv-start" style="width:100%" ${rayon?'':'disabled'}>Commencer l'inventaire</button>`}
+  else{const all=invBooks(v).sort((a,b)=>a.tkey.localeCompare(b.tkey,'fr'));const seen=all.filter(b=>v.vus.includes(b.id)),miss=all.filter(b=>!v.vus.includes(b.id));
+    $('vsub').textContent=seen.length+' / '+all.length;
+    const row=(b,ok)=>`<li class="invrow${ok?' ok':''}"><button type="button" class="invck" data-ck="${esc(b.id)}" aria-pressed="${ok}" aria-label="Présent">${ok?'✓':''}</button><a href="#livre-${esc(b.id)}"><b translate="no">${esc(b.titre)}</b><span translate="no">${esc(b.auteur||'')}</span></a></li>`;
+    body=`<div class="invhead"><b translate="no">${esc(v.rayon)}${v.lieu?' · '+esc(v.lieu):''}</b><span class="invcount"><span>Vérifiés</span> : ${seen.length} / ${all.length}</span></div>
+      <button type="button" class="primary bigscan" id="inv-scan" style="width:100%">📷 <span>Scanner les livres de cette étagère</span></button>
+      <p class="note">Un livre scanné qui était rangé ailleurs est déplacé sur cette étagère. Vous pouvez aussi toucher la case d'un livre pour le marquer présent.</p>
+      ${miss.length?`<div class="section"><span>À vérifier</span> · ${miss.length}</div><ul class="invlist">${miss.map(b=>row(b,false)).join('')}</ul>`:''}
+      ${seen.length?`<div class="section"><span>Présents</span> · ${seen.length}</div><ul class="invlist">${seen.map(b=>row(b,true)).join('')}</ul>`:''}
+      <div id="inv-end-box"><button type="button" class="more" id="inv-end">Terminer l'inventaire</button></div>
+      <button type="button" class="linkbtn" id="inv-cancel">Abandonner sans rien changer</button>`}
+  $('v-rayons').innerHTML=`<div class="form invform">
+    <div class="fiche-head" style="margin:0;padding:0"><a class="back" href="#rayons"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m15 18-6-6 6-6"/></svg>Étagères</a></div>${body}</div>`;
+  if(!v){const L=$('inv-lieu'),Rr=$('inv-ray');
+    L.onchange=()=>{st.rlieu=L.value;st.rayon=null;renderInventaire()};Rr.onchange=()=>{st.rlieu=L.value;st.rayon=Rr.value||null;renderInventaire()};
+    $('inv-start').onclick=()=>{const r=Rr.value;if(!r)return;pref.set('inv',{lieu:L.value,rayon:r,vus:[],at:today()});renderInventaire()};return}
+  $('v-rayons').querySelectorAll('[data-ck]').forEach(x=>x.onclick=()=>{const id=x.dataset.ck;const w=invGet();if(!w)return;const i=w.vus.indexOf(id);if(i>=0)w.vus.splice(i,1);else w.vus.push(id);pref.set('inv',w);renderInventaire()});
+  $('inv-scan').onclick=()=>{pref.set('lieu',v.lieu||'');pref.set('rayon',v.rayon);pref.set('scanenvie',false);location.hash='scanner'};
+  $('inv-cancel').onclick=()=>{pref.set('inv',null);toast('Inventaire abandonné');renderInventaire()};
+  $('inv-end').onclick=()=>{const all=invBooks(v),miss=all.filter(b=>!v.vus.includes(b.id));
+    const finish=msg=>{const d=pref.get('invdates',{});d[invKey(v)]=today();pref.set('invdates',d);pref.set('inv',null);toast(msg);location.hash='rayons'};
+    if(!miss.length)return finish('Inventaire terminé : rien ne manque');
+    $('inv-end-box').innerHTML=`<div class="delq"><p><b>${miss.length}</b> <span>élément(s) non trouvé(s) sur l'étagère.</span></p><p class="note">Vous pouvez les retirer de cette étagère (ils restent dans la bibliothèque, sans étagère), ou les laisser comme ils sont.</p>
+      <div class="formbar" style="flex-wrap:wrap"><button type="button" class="ghostbtn" id="inv-keep">Les laisser</button><button type="button" class="primary" id="inv-unshelf">Les retirer de l'étagère</button></div></div>`;
+    $('inv-keep').onclick=()=>finish('Inventaire terminé');
+    $('inv-unshelf').onclick=()=>{miss.forEach(b=>{if(data[b.id])delete data[b.id].emplacement});persist();finish('Inventaire terminé : étagère mise à jour')}};
+}
+function noteScan(id){invNote(id);const l=pref.get('derscans',[]).filter(x=>x!==id);l.unshift(id);pref.set('derscans',l.slice(0,40))}
 function renderForm(b){
   const add=!b;const pre=add?(draft||{}):null;const fromScan=add&&draftScan;draft=null;draftScan=false;
   const val=k=>(v=>typeof v==='string'&&!ENT_SKIP.has(k)?fixTxt(v):v)(b?(data[b.id][k]||''):(pre[k]||(k==='lieu'?pref.get('lieu',''):k==='emplacement'?pref.get('rayon',''):k==='type'?(addType()==='livre'?'':addType()):k==='genre'&&addType()==='bd'&&!pre.type?'Bande dessinée':'')));
@@ -1346,7 +1426,7 @@ function renderForm(b){
   if(!add){
     $('del').onclick=()=>{$('delconfirm').hidden=false;$('del').hidden=true};
     $('delno').onclick=()=>{$('delconfirm').hidden=true;$('del').hidden=false};
-    $('delyes').onclick=()=>{delete data[b.id];persist();toast(ty==='livre'?'Livre supprimé':'Élément supprimé');location.replace('#livres')};
+    $('delyes').onclick=()=>{trashBook(b.id);toast('Mis à la corbeille (Réglages › Corbeille)');location.replace('#livres')};
   }
 }
 
@@ -1691,6 +1771,7 @@ function renderScan(){
     <div class="fiche-head" style="margin:0;padding:0"><button class="back" id="s-back"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m15 18-6-6 6-6"/></svg>Retour</button></div>
     <div class="section" style="margin:4px 0 0">Qu'ajoutez-vous ?</div>
     <div class="seg typeseg addtype" role="radiogroup" aria-label="Type">${TYK.map(t=>`<button type="button" data-aty="${t}" role="radio" aria-pressed="${t===ty}"><span aria-hidden="true">${TYPES[t].ic}</span> ${TYPES[t].n}</button>`).join('')}</div>
+    ${invBanner()}
     ${preselHtml()}
     <div class="section" style="margin:4px 0 0">Scanner le code-barres</div>
     <button type="button" class="primary bigscan" id="cam-btn">Lecture automatique par la caméra</button>
@@ -1959,5 +2040,5 @@ function toast(t){let el=$('toast');if(!el){el=document.createElement('div');el.
 route();
 showIntro(false);
 if(syncLib())syncSnap=snapOf(syncLib().livres);setTimeout(()=>syncPull(false),1200);setInterval(()=>{if(!document.hidden)syncPull(false)},120000);window.repriseAndroid=()=>syncPull(false);
-setTimeout(()=>runCovers(false),4000);window.addEventListener('online',()=>runCovers(false));
+setTimeout(()=>{try{purgeTrash()}catch(e){}},2500);setTimeout(()=>runCovers(false),4000);window.addEventListener('online',()=>runCovers(false));
 })();
