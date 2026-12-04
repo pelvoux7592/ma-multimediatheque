@@ -1219,6 +1219,7 @@ const FK=FORM.filter(f=>f[0][0]!=='#');
 let coverImg=null;
 /* v7.7 : dernière photo de couverture prise, gardée sur le téléphone pour pouvoir la remettre */
 let lastPhoto=null;try{lastPhoto=localStorage.getItem('dernphoto')}catch(e){}
+let scanPhoto=null; /* v7.8 : photo de la page Ajouter, mise comme couverture du livre choisi */
 function keepPhoto(d){lastPhoto=d;try{localStorage.setItem('dernphoto',d)}catch(e){}const b=$('covmine');if(b)b.hidden=false}
 function shrinkImage(blob){return new Promise((res,rej)=>{const u=URL.createObjectURL(blob);const im=new Image();
   im.onload=()=>{const k=Math.min(1,420/im.naturalHeight,300/im.naturalWidth);const c=document.createElement('canvas');c.width=Math.round(im.naturalWidth*k);c.height=Math.round(im.naturalHeight*k);
@@ -1447,7 +1448,7 @@ function renderForm(b){
     if(add)$('vtitle').textContent=ADDT[t];
     const d=$('del');if(d)d.textContent=t==='livre'?'Supprimer ce livre':'Supprimer cet élément'};
   document.querySelectorAll('[data-fty]').forEach(x=>x.onclick=()=>setType(x.dataset.fty));
-  bindCoverPick(add?'':val('couverture'));
+  bindCoverPick(add?(/^data:image\//.test(val('couverture'))?val('couverture'):''):val('couverture'));
   /* recherche sur Internet par le titre (ISBN non trouvé, saisie à la main) : on choisit, la fiche se remplit */
   const fillForm=info=>{info=Object.assign({},info);for(const k in info)if(typeof info[k]==='string'&&!ENT_SKIP.has(k))info[k]=fixTxt(info[k]);if(info.type&&TYPES[info.type]&&info.type!==ty)setType(info.type);
     const main=['titre','auteur','editeur','annee'];
@@ -1868,6 +1869,7 @@ function renderScan(){
     <div class="section" style="margin:10px 0 0">${bk?'Livre sans code-barres':'Sans code-barres'}</div>
     <label class="fld" for="s-ptxt"><span>${ean?'Chercher par le titre':'Chercher par le titre (et l\'auteur si vous le connaissez)'}</span>
     <div class="scanrow"><input id="s-ptxt" type="text" enterkeyhint="search" placeholder="${{livre:'Mémoires d\'Hadrien Yourcenar',bd:'Astérix le Gaulois',dvd:'Le Grand Bleu',cd:'Abbey Road The Beatles',cdrom:'Encarta 98'}[ty]}" autocomplete="off" class="fldin"><button type="button" class="primary" id="s-pgo">Chercher</button></div></label>
+    <button type="button" class="ghostbtn" id="s-photo">📷 <span>Chercher avec une photo de la couverture</span></button><input type="file" id="s-photoin" accept="image/*" capture="environment" hidden>
     ${ean?`<label class="fld" for="s-cat"><span>Ou par le numéro de catalogue (imprimé sur la tranche ou au dos, par exemple CDP 7 46000 2)</span>
     <div class="scanrow"><input id="s-cat" type="text" enterkeyhint="search" autocapitalize="characters" autocomplete="off" class="fldin" placeholder="CDP 7 46000 2"><button type="button" class="primary" id="s-cgo">Chercher</button></div></label>
     ${NATIVE?`<button type="button" class="ghostbtn" id="s-cocr">📷 Lire le numéro de catalogue avec la caméra</button>
@@ -1889,6 +1891,16 @@ function renderScan(){
   $('s-manual').onclick=()=>{stopCamera();location.hash='ajouter'};
   /* Livre sans code-barres : recherche par titre → livres proposés */
   const tgo=()=>{const q=$('s-ptxt').value.trim();if(q)coverSearch(q)};
+  scanPhoto=null;['cam-btn','s-go','s-pgo','s-cgo'].forEach(k=>{const e=$(k);if(e)e.addEventListener('click',()=>{scanPhoto=null})});
+  $('s-ptxt').addEventListener('keydown',e=>{if(e.key==='Enter')scanPhoto=null});
+  const sPhotoGo=async d=>{const box=$('s-pres');if(!box)return;stopCamera();box.innerHTML='<p>Lecture du texte de la couverture…</p>';
+    try{const x=await shrinkImage(await (await fetch(d)).blob());keepPhoto(x);scanPhoto=x}catch(e){}
+    let r={q:''};try{r=await within(coverText(d),45000)||{q:''}}catch(e){}
+    if(!$('s-pres'))return;
+    if(!r.q){box.innerHTML='<p class="formmsg">Le texte de la couverture n\'a pas pu être lu. Reprenez la photo de face, bien éclairée, la couverture remplissant l\'image.</p>';return}
+    $('s-ptxt').value=r.q;coverSearch(r.q)};
+  $('s-photo').onclick=()=>{if(NATIVE&&window.Appli&&Appli.photoCover)takePhoto(sPhotoGo);else $('s-photoin').click()};
+  $('s-photoin').onchange=e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const rd=new FileReader();rd.onload=()=>sPhotoGo(rd.result);rd.readAsDataURL(f)};
   $('s-pgo').onclick=tgo;
   const cgo=()=>{const i=$('s-cat');const q=(i.value||'').replace(/\s+/g,' ').trim();if(q){stopOcr();coverSearch(q,q.toUpperCase())}};
   if($('s-cgo')){$('s-cgo').onclick=cgo;$('s-cat').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();cgo()}}}
@@ -1933,6 +1945,7 @@ function renderScan(){
     $('s-pnone').onclick=()=>{const ti=$('s-ptxt');if(ti)ti.value='';box.innerHTML='';openDraft(Object.assign(cat?{catalogue:cat}:{titre:q},ty==='livre'?{}:{type:ty},ty==='bd'?{genre:'Bande dessinée'}:{}))};
   }
   function openDraft(info,pick){
+    if(scanPhoto){info.couverture=scanPhoto;scanPhoto=null}
     const lieu=pref.get('lieu',''),rayon=pref.get('rayon','');
     if(pref.get('scanenvie',false))info.envie='1';else{if(lieu)info.lieu=lieu;if(rayon)info.emplacement=rayon}
     /* Ajout rapide : un résultat choisi dans la liste est ajouté tout de suite, sans passer par la fiche */
@@ -2021,6 +2034,7 @@ function renderScan(){
     if(!$('s-out')){scanQueue=[];return}
     const lieu=pref.get('lieu',''),rayon=pref.get('rayon','');
     if(pref.get('scanenvie',false))info.envie='1';else{if(lieu)info.lieu=lieu;if(rayon)info.emplacement=rayon}
+    if(scanPhoto){info.couverture=scanPhoto;scanPhoto=null}
     const ok=!!info.titre;
     const same=ok&&!force?findSame(info):null;
     if(same){
