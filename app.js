@@ -632,7 +632,7 @@ function renderReglages(){
    <div class="section">Zone dangereuse</div>
    <button class="linkbtn" id="wipe" style="align-self:flex-start">Effacer toute la bibliothèque…</button>
    <div id="wipeconfirm" hidden><p>Effacer les ${books.length} livres de ce téléphone ? Faites d'abord une sauvegarde si vous voulez les garder.</p><div class="formbar"><button type="button" class="ghostbtn" id="wipeno">Non</button><button type="button" class="dangerbtn" id="wipeyes">Oui, tout effacer</button></div></div>
-   <p class="note" style="margin:16px 0 0">Ma Bibliothèque, version ${esc(NATIVE&&Appli.version?Appli.version():'web')}. Recherche des livres : Google Books et Open Library. Lecture des codes-barres : ZXing.</p>
+   <p class="note" style="margin:16px 0 0">Ma Bibliothèque, version ${esc(appVer())}. Recherche des livres : Google Books et Open Library. Lecture des codes-barres : ZXing.</p>
   </div>`;
   groupReglages();
   $('v-reglages').querySelectorAll('[data-theme]').forEach(x=>x.onclick=()=>{pref.set('theme',x.dataset.theme);applyTheme();renderReglages()});
@@ -1216,6 +1216,9 @@ const FORM=[['type','Type','typesel'],['titre','Titre','text',1],['auteur','Aute
  ['#','Autres informations'],['resume','Résumé','area'],['couverture','Image de couverture (adresse web)','cover']];
 const FK=FORM.filter(f=>f[0][0]!=='#');
 /* Couverture choisie à la main : image collée ou prise dans la galerie, réduite et gardée dans la fiche */
+/* v7.9 : numéro de version affiché au lancement (téléphone : versionName ; PC : « 79 (ordinateur) » ; web : WEB_VER) */
+const WEB_VER='7.9';
+function appVer(){try{if(NATIVE&&window.Appli&&Appli.version){const v=Appli.version();if(v&&v!=='test')return String(v)}}catch(e){}return NATIVE?WEB_VER:'web '+(window.WEB_VERSION||WEB_VER)}
 let coverImg=null;
 /* v7.7 : dernière photo de couverture prise, gardée sur le téléphone pour pouvoir la remettre */
 let lastPhoto=null;try{lastPhoto=localStorage.getItem('dernphoto')}catch(e){}
@@ -2149,6 +2152,8 @@ function toast(t){let el=$('toast');if(!el){el=document.createElement('div');el.
 
 route();
 showIntro(false);
+(function verToast(){let el=$('toast');if(!el){el=document.createElement('div');el.id='toast';el.setAttribute('role','status');document.body.appendChild(el)}
+  el.innerHTML=`<span>Version installée</span> : <b translate="no">${esc(appVer())}</b>`;el.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>el.hidden=true,5000)})();
 if(syncLib())syncSnap=snapOf(syncLib().livres);setTimeout(()=>syncPull(false),1200);setInterval(()=>{if(!document.hidden)syncPull(false)},120000);window.repriseAndroid=()=>syncPull(false);
 setTimeout(()=>{try{purgeTrash()}catch(e){}},2500);setTimeout(()=>runCovers(false),4000);window.addEventListener('online',()=>runCovers(false));
 })();
