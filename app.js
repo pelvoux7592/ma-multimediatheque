@@ -435,7 +435,7 @@ aMode=pref.get('amode','auteurs');
 function renderAuteurs(){
   if(aMode==='series')return renderSeries();
   $('vtitle').textContent='Auteurs';$('vsub').textContent=authors.size?authors.size+' auteur'+(authors.size>1?'s':''):'';
-  $('toolbar').innerHTML=`<div class="search"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="aq" type="search" autocomplete="off" placeholder="Chercher un auteur" value="${esc(aq)}" aria-label="Chercher un auteur"></div>
+  $('toolbar').innerHTML=`<div class="search"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="aq" type="search" autocomplete="off" placeholder="Chercher un auteur" value="${esc(aq)}" aria-label="Chercher un auteur"><button class="clear" id="aqclear" aria-label="Effacer" ${aq?'':'hidden'}>×</button></div>
    <div class="row"><button class="chip" data-mode="auteurs" aria-pressed="true">Auteurs</button><button class="chip" data-mode="series" aria-pressed="false">Séries</button><button class="chip" id="atri" aria-pressed="false">Trier par nombre de livres</button></div>`;
   bindMode();
   let byCount=false;
@@ -449,7 +449,8 @@ function renderAuteurs(){
       list.forEach(a=>{const L=/[a-z]/.test(a.sort[0])?a.sort[0].toUpperCase():'#';if(L!==cur){if(cur)html+='</ul>';html+=`<div class="az">${L==='#'?'Collectif / autres':L}</div><ul class="authors">`;cur=L}html+=li(a)});
       $('v-auteurs').innerHTML=html+'</ul>'}
   };
-  $('aq').oninput=e=>{aq=e.target.value;draw()};
+  $('aq').oninput=e=>{aq=e.target.value;$('aqclear').hidden=!aq;draw()};
+  $('aqclear').onclick=()=>{aq='';$('aq').value='';$('aqclear').hidden=true;draw();$('aq').focus()};
   $('atri').onclick=e=>{byCount=!byCount;e.target.setAttribute('aria-pressed',byCount);draw()};
   $('v-auteurs').onclick=e=>{const b=e.target.closest('button[data-k]');if(b)goList({auteur:b.dataset.k,tri:'annee'})};
   draw();
@@ -1247,6 +1248,10 @@ function bindCoverPick(cur){
     gooA.href='https://www.google.com/search?tbm=isch&q='+encodeURIComponent(decodeURIComponent(amzSearch(o).split('k=')[1]||'')+' '+({bd:'bd',dvd:'dvd',cd:'cd',cdrom:'cd-rom'}[o.type]||'livre'))};
   amzSet();[amzA,gooA].forEach(a=>{a.addEventListener('pointerdown',amzSet);a.addEventListener('focus',amzSet)});
   $('covfile').onclick=()=>$('covfilein').click();
+  /* v7.5 : photo de la couverture (appareil photo), et recherche de la photo dans Google Lens */
+  const cc=$('covcam');if(cc)cc.onclick=()=>{if(NATIVE&&Appli.photoCover)takePhoto(d=>{coverImg=d;inp.value='';show(d);toast('Image de couverture ajoutée')});else $('covcamin').click()};
+  $('covcamin').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)take(f)};
+  const cl=$('covlens');if(cl)cl.onclick=()=>lensSearch(d=>{if(!coverImg&&!inp.value){coverImg=d;show(d)}});
   $('covfilein').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)take(f)};
   inp.addEventListener('input',()=>{const u=inp.value.trim();if(u){coverImg=null;show(safeUrl(u))}else show(coverImg)});
   clr.onclick=()=>{coverImg=null;inp.value='';show('')};
@@ -1331,6 +1336,29 @@ function renderInventaire(){
     $('inv-unshelf').onclick=()=>{miss.forEach(b=>{if(data[b.id])delete data[b.id].emplacement});persist();finish('Inventaire terminé : étagère mise à jour')}};
 }
 function noteScan(id){invNote(id);const l=pref.get('derscans',[]).filter(x=>x!==id);l.unshift(id);pref.set('derscans',l.slice(0,40))}
+/* v7.5 : petite croix pour vider une zone de saisie (formulaire, scan, recherches) ; masquée quand la zone est vide (:placeholder-shown) */
+function addClears(root){if(!root)return;root.querySelectorAll('input').forEach(inp=>{
+  if(inp.dataset.clr||inp.closest('.search')||inp.hidden||inp.readOnly)return;const t=(inp.getAttribute('type')||'text').toLowerCase();if(!['text','url','search','email','tel'].includes(t))return;
+  inp.dataset.clr='1';if(!inp.hasAttribute('placeholder'))inp.setAttribute('placeholder',' ');
+  let host=inp.parentElement;if(!host.classList.contains('combo')){const w=document.createElement('span');w.className='clr'+(inp.classList.contains('chip')?' clr-chip':'')+(inp.classList.contains('bigin')?' clr-big':'');host.insertBefore(w,inp);w.appendChild(inp);host=w}else host.classList.add('combo-x');
+  const bt=document.createElement('button');bt.type='button';bt.className='fx';bt.tabIndex=-1;bt.setAttribute('aria-label','Effacer');bt.textContent='×';
+  inp.after(bt);bt.addEventListener('pointerdown',e=>e.preventDefault());
+  bt.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();inp.value='';inp.dispatchEvent(new Event('input',{bubbles:true}));inp.dispatchEvent(new Event('change',{bubbles:true}));inp.focus()})})}
+/* ===== Photo et Google Lens (v7.5, téléphone Android) ===== */
+const CAN_LENS=!!(NATIVE&&window.Appli&&Appli.lens&&Appli.photoCover);
+const CAN_PHOTO=!!((NATIVE&&window.Appli&&Appli.photoCover)||(!NATIVE&&window.matchMedia&&matchMedia('(pointer:coarse)').matches));
+function takePhoto(ok){const cb='__ph'+Date.now();window[cb]=r=>{delete window[cb];if(/^data:image\//.test(r||''))ok(r);else if(r==='refuse')toast('L\'appareil photo n\'est pas autorisé');else if(r&&r!=='annule')toast('La photo n\'a pas pu être prise')};try{Appli.photoCover(cb)}catch(e){delete window[cb]}}
+let lensWait=null;
+function lensSearch(onPhoto){takePhoto(d=>{if(onPhoto)onPhoto(d);let before='';try{before=Appli.clipText()||''}catch(e){}
+  if(Appli.lens(d)!=='ok'){toast('Google Lens n\'a pas pu être ouvert');return}
+  lensWait={at:Date.now(),before};toast('Dans Google Lens, copiez le titre trouvé, puis revenez ici')})}
+function lensBack(){if(!lensWait||current!=='form'||Date.now()-lensWait.at>15*60000)return;let t='';try{t=(Appli.clipText()||'').trim()}catch(e){}
+  const box=$('lensmsg');if(!box||!t||t===lensWait.before)return;const txt=t.replace(/\s+/g,' ').slice(0,200);lensWait=null;
+  box.innerHTML=`<div class="lensmsg"><div><span>Texte copié dans Google Lens</span> : « <b translate="no">${esc(txt)}</b> »</div><div class="formbar" style="justify-content:flex-start;flex-wrap:wrap;margin:6px 0 0"><button type="button" class="primary" id="lens-go">Mettre comme titre et chercher</button><button type="button" class="ghostbtn" id="lens-ti">Mettre comme titre</button><button type="button" class="linkbtn" id="lens-no">Ignorer</button></div></div>`;
+  const put=()=>{const f=$('f-titre');if(f){f.value=txt;f.dispatchEvent(new Event('input',{bubbles:true}))}box.innerHTML=''};
+  $('lens-ti').onclick=put;$('lens-no').onclick=()=>{box.innerHTML=''};$('lens-go').onclick=()=>{put();const w=$('f-web');if(w)w.click()};
+  box.scrollIntoView({behavior:'smooth',block:'center'})}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(lensBack,400)});
 function renderForm(b){
   const add=!b;const pre=add?(draft||{}):null;const fromScan=add&&draftScan;draft=null;draftScan=false;
   const val=k=>(v=>typeof v==='string'&&!ENT_SKIP.has(k)?fixTxt(v):v)(b?(data[b.id][k]||''):(pre[k]||(k==='lieu'?pref.get('lieu',''):k==='emplacement'?pref.get('rayon',''):k==='type'?(addType()==='livre'?'':addType()):k==='genre'&&addType()==='bd'&&!pre.type?'Bande dessinée':'')));
@@ -1354,10 +1382,12 @@ function renderForm(b){
       <div class="covbtns"><div class="pastezone" id="pastezone" contenteditable="true" inputmode="none" aria-label="Coller une image ici">Touchez ici, puis « Coller » une image copiée</div>
       <a class="ghostbtn" id="covamz" target="_blank" rel="noopener" href="#" data-browser="1">Chercher sur Amazon ↗</a>
       <a class="ghostbtn" id="covgoo" target="_blank" rel="noopener" href="#" data-browser="1">Chercher dans Google Images ↗</a>
+      ${CAN_LENS?`<button type="button" class="ghostbtn" id="covlens">🔍 <span>Photographier et chercher avec Google Lens</span></button>`:''}
+      ${CAN_PHOTO?`<button type="button" class="ghostbtn" id="covcam">📷 <span>Photographier la couverture</span></button>`:''}
       <p class="note covhelp">Dans le navigateur, appuyez longuement sur la couverture, puis « Copier l'image ». Revenez ici, touchez le cadre ci-dessus et « Coller ». Un lien Amazon (bouton Partager) marche aussi.</p>
       <button type="button" class="ghostbtn" id="covfile">Choisir une image du téléphone…</button>
       <button type="button" class="linkbtn" id="covclear" ${v?'':'hidden'}>Retirer l'image</button></div></div>
-      <input type="file" id="covfilein" accept="image/*" hidden>
+      <input type="file" id="covfilein" accept="image/*" hidden><input type="file" id="covcamin" accept="image/*" capture="environment" hidden>
       <input id="${id}" type="url" value="${/^data:/.test(v)?'':esc(v)}" data-img="${/^data:/.test(v)?'1':''}" placeholder="ou collez l'adresse web d'une image" autocomplete="off"></div>`;
     else input=`<input id="${id}" type="${type==='date'?'date':type==='url'?'url':'text'}" ${type==='num'?'inputmode="numeric"':''} ${type==='shelf'?'list="shelves" autocapitalize="characters"':''} ${type==='lieu'?'list="lieux" placeholder="ex. Maison, Bureau…"':''}${type==='serie'?'list="series"':''}${type==='tags'?'placeholder="ex. cadeau, à relire"':''} value="${esc(v)}" ${req?'required':''} autocomplete="off">`;
     return `<label class="fld" for="${id}"${dt}><span><span data-lk="${k}" data-l="${esc(l)}">${lbl(ty,k,l)}</span>${req?' *':''}</span>${input}</label>`};
@@ -1372,7 +1402,7 @@ function renderForm(b){
     ${cov?`<div class="found"><img src="${esc(cov)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()"><p class="note" style="margin:0">${add&&pre.isbn?(isEanType(ty)?'Fiche trouvée sur Internet pour le code-barres ':'Fiche trouvée sur Internet pour l\'ISBN ')+esc(pre.isbn)+'. Vérifiez, complétez le lieu et l\'étagère, puis touchez Ajouter.':''}</p></div>`:''}
     ${add&&pre._diag?`<p class="note diag">Recherche du code-barres ${esc(pre.isbn||'')} : ${esc(pre._diag)}. Tapez le titre puis utilisez « Chercher sur Amazon » plus bas pour la couverture.</p>`:''}
     ${add&&pre.isbn&&!pre.titre&&!isEanType(ty)?`<p class="note diag">${esc(navigator.onLine===false?'Pas de connexion Internet : complétez la fiche à la main.':'Cet ISBN n\'a pas été trouvé sur Internet. Tapez le titre (et l\'auteur si vous le connaissez), puis touchez « Chercher sur Internet avec ce titre ».')}</p>`:''}
-    ${FORM.map(f=>field(f)+(f[0]==='auteur'?`<div class="formbar websearch" style="justify-content:flex-start;margin:-2px 0 4px"><button type="button" class="ghostbtn" id="f-web">🔎 Chercher sur Internet avec ce titre</button></div><div id="f-webres"></div>`:'')).join('')}
+    ${FORM.map(f=>field(f)+(f[0]==='auteur'?`<div class="formbar websearch" style="justify-content:flex-start;margin:-2px 0 4px"><button type="button" class="ghostbtn" id="f-web">🔎 Chercher sur Internet avec ce titre</button>${CAN_LENS?`<button type="button" class="ghostbtn" id="f-lens">📷 <span>Chercher avec une photo (Google Lens)</span></button>`:''}</div><div id="lensmsg"></div><div id="f-webres"></div>`:'')).join('')}
     ${!add&&b.pretA?`<button type="button" class="ghostbtn" id="rendu">Le livre a été rendu</button>`:''}
     <p class="formmsg" id="formmsg" role="alert" hidden></p>
     <div class="formbar"><button type="button" class="ghostbtn" id="cancel">Annuler</button><button type="submit" class="primary" id="submit">${add?'Ajouter':'Enregistrer'}</button></div>
@@ -1383,6 +1413,7 @@ function renderForm(b){
   combo($('f-lieu'),()=>LIEUX.slice(),{newLabel:'+ Nouveau lieu…',newPh:'Tapez le nom du nouveau lieu',createLabel:'Créer le lieu',createdMsg:'Nouveau lieu',create:v=>addPlace(v,'')});
   combo($('f-emplacement'),()=>shelvesOf(curL()),{upper:true,newLabel:'+ Nouvelle étagère…',newPh:'Tapez la nouvelle étagère, ex. B02',createLabel:'Créer l\'étagère',createdMsg:'Nouvelle étagère',create:v=>addPlace(curL(),v)})}
   {const fl=$('f-lieu'),dl=$('shelves');if(fl&&dl)fl.addEventListener('input',()=>{dl.innerHTML=shelvesOf(fl.value.trim()).map(s=>`<option value="${esc(s)}">`).join('')})}
+  addClears($('v-form'));
   $('cancel').onclick=$('cancel-top').onclick=()=>history.back();
   /* changer de type : on montre les champs de ce type, les saisies sont gardées */
   const setType=t=>{ty=t;$('f-type').value=t==='livre'?'':t;
@@ -1405,6 +1436,7 @@ function renderForm(b){
       if(e.tagName==='SELECT'){if([...e.options].some(o=>o.value===String(v)))e.value=String(v);return}
       e.value=String(v)});
     const ci=$('f-couverture');if(info.couverture&&ci&&!ci.value.trim()&&!coverImg){ci.value=info.couverture;ci.dispatchEvent(new Event('input'))}};
+  const fl=$('f-lens');if(fl)fl.onclick=()=>lensSearch(d=>{const ci=$('f-couverture');if(!coverImg&&ci&&!ci.value){coverImg=d;const pv=$('covprev');if(pv)pv.innerHTML=`<img src="${esc(d)}" alt="">`;const cl=$('covclear');if(cl)cl.hidden=false}});
   const wb=$('f-web');
   const webGo=async()=>{const q=[$('f-titre').value,$('f-auteur').value].join(' ').replace(/\s+/g,' ').trim();const box=$('f-webres');
     if(!q){msg('Tapez d\'abord le titre (et l\'auteur si vous le connaissez).');$('f-titre').focus();return}msg('');
@@ -1888,6 +1920,7 @@ function renderScan(){
       <div class="lsbulk"><div class="lsbulk-t">Tout ranger au même endroit</div><div class="ls-f"><select class="chip" id="lsb-lieu" aria-label="Lieu"><option value="">Lieu : ne pas changer</option>${LIEUX.map(l=>`<option value="${esc(l)}" translate="no">${esc(l)}</option>`).join('')}</select><input class="chip" id="lsb-ray" autocapitalize="characters" autocomplete="off" placeholder="Étagère" aria-label="Étagère"></div>
       <button type="button" class="primary" id="lsb-go" style="width:100%;margin-top:8px"><span>Appliquer aux derniers livres scannés</span> (${ids.length})</button></div><ul class="lastscan">${ids.map(id=>{const d=data[id];const ls=[...LIEUX];if(d.lieu&&!ls.includes(d.lieu))ls.unshift(d.lieu);
       return `<li data-id="${esc(id)}"><a class="ls-t" href="#livre-${esc(id)}"><b translate="no">${esc(d.titre||'(sans titre)')}</b><span translate="no">${esc(d.auteur||'')}</span></a><div class="ls-f"><select class="chip ls-lieu" aria-label="Lieu"><option value="">Lieu : aucun</option>${ls.map(l=>`<option value="${esc(l)}" translate="no" ${l===(d.lieu||'')?'selected':''}>${esc(l)}</option>`).join('')}<option value="*">+ Nouveau lieu…</option></select><input class="chip ls-ray" list="${dlFor(d.lieu)}" autocapitalize="characters" autocomplete="off" placeholder="Étagère" aria-label="Étagère" value="${esc(d.emplacement||'')}"></div></li>`}).join('')}</ul>${[...dls].map(([l,id])=>`<datalist id="${id}">${shelvesOf(l).map(x=>`<option value="${esc(x)}">`).join('')}</datalist>`).join('')}`:`<p class="note">Aucun livre scanné pour l'instant.</p>`;
+    setTimeout(()=>addClears(box),0);
     box.querySelectorAll('li[data-id]').forEach(li=>{const id=li.dataset.id;
       const save=(k,v)=>{const d=data[id];if(!d||(d[k]||'')===v)return;if(v)d[k]=v;else delete d[k];persist();toast('Correction enregistrée')};
       li.querySelector('.ls-lieu').onchange=e=>{const sel=e.target;if(sel.value!=='*'){save('lieu',sel.value);return drawLast()}askInline(sel,'Nouveau lieu',false,v=>{if(v){addPlace(v,'');save('lieu',v)}drawLast()})};
@@ -2042,6 +2075,7 @@ function renderScan(){
   inp.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('s-go').click()}});
   inp.addEventListener('input',e=>{const v=e.target.value.replace(/\D/g,'');if(ean&&v.length===13&&eanOk(v)){e.target.value='';handle(v)}});
   $('s-go').onclick=()=>{const v=inp.value;if(!isbnOk(v)&&!eanOk(v)){out(ean?`<p>« ${esc(v)} » n'est pas un code-barres valide (13 chiffres).</p>`:`<p>« ${esc(v)} » n'est pas un ISBN valide (13 chiffres commençant par 978 ou 979, ou 10 chiffres).</p>`);return}inp.value='';handle(v)};
+  addClears($('v-scan'));
   if(scanAgain){const c=scanAgain;scanAgain='';handle(c)}
 }
 

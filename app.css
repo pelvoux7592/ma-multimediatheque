@@ -218,6 +218,18 @@ li.selmode.sel>a.book::before{content:"✓";border-color:var(--accent);color:var
 /* v7.4 : dans les cadres de rangement groupé, la liste s'insère sous le champ (elle ne recouvre plus le bouton « Ranger ») */
 .selbar .combo-list,.lsbulk .combo-list{position:static;margin-top:4px;max-height:180px;box-shadow:none}
 .selbar .ls-f .combo,.lsbulk .ls-f .combo{flex:1;min-width:140px}
+/* v7.5 : croix pour vider une zone de saisie */
+.clr{position:relative;display:block;width:100%}
+.clr.clr-chip{display:inline-block;width:auto;flex:1;min-width:110px}
+.clr.clr-big{flex:1;min-width:0}
+.clr>input{width:100%;padding-right:38px}
+.combo.combo-x>input{padding-right:78px}
+.fx{position:absolute;right:2px;top:50%;transform:translateY(-50%);width:34px;height:34px;border:0;background:none;color:var(--muted);font-size:22px;line-height:1;cursor:pointer;border-radius:8px;display:flex;align-items:center;justify-content:center}
+.combo-x>.fx{right:40px}
+.fx:active{background:var(--accent-soft)}
+input:placeholder-shown+.fx{display:none}
+/* v7.5 : retour de Google Lens */
+.lensmsg{background:var(--accent-soft);border:1px solid var(--accent);border-radius:12px;padding:10px 12px;margin:4px 0 8px}
 /* Layout : appli téléphone, une colonne, en-tête collant + barre d'onglets en bas ; codes d'étagère en mono ocre comme des étiquettes */
 :root{
   --paper:#F3F5F1; --card:#FFFFFF; --ink:#1B2420; --muted:#5B6862; --line:#DCE2DC;
