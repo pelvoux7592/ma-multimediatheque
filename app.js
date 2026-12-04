@@ -196,6 +196,7 @@ function toolbarLivres(){
   <div class="row" id="chips">
     ${act.map(([k,l])=>`<button class="chip active-filter" data-off="${k}" aria-label="Retirer le filtre">${l} ✕</button>`).join('')}
     <a class="chip add" href="#scanner">+ Ajouter un élément</a>
+    <button class="chip" id="selchip" aria-pressed="${!!SEL}">☑ <span>Sélectionner</span></button>
     ${LIEUX.length>1?`<button class="chip" data-lieu="" aria-pressed="${!st.lieu}">Tous les lieux</button>${LIEUX.map(l=>`<button class="chip" data-lieu="${esc(l)}" aria-pressed="${st.lieu===l}">${esc(l)}</button>`).join('')}`:''}
   </div>
   <div class="row" id="row2">
@@ -215,6 +216,7 @@ function toolbarLivres(){
   $('chips').onclick=e=>{const c=e.target.closest('button.chip');if(!c)return;
     if(c.dataset.off){const k=c.dataset.off;st[k]=(k==='retard'||k==='sanscouv')?false:null;if(k==='rayon')st.rlieu=null;toolbarLivres();renderList();return}
     st.lieu=c.dataset.lieu;if(st.lieu&&st.rayon!==null&&(st.rlieu!==null?st.rlieu!==st.lieu:!shelvesOf(st.lieu).includes(st.rayon))){st.rayon=null;st.rlieu=null}st.limit=150;toolbarLivres();renderList()};
+  $('selchip').onclick=()=>{SEL=SEL?null:new Set();toolbarLivres();renderList()};
   $('pretchip').onclick=()=>{st.pret=!st.pret;st.limit=150;toolbarLivres();renderList()};
   const tr=$('typerow');if(tr)tr.onclick=e=>{const c=e.target.closest('button[data-ty]');if(!c)return;st.type=c.dataset.ty;if(st.type)pref.set('addtype',st.type);st.genre='';st.limit=150;toolbarLivres();renderList()};
   $('genre').onchange=e=>{st.genre=e.target.value;st.limit=150;renderList()};
@@ -299,16 +301,35 @@ function welcome(){
   </div>
   <p class="note">Les livres sont enregistrés sur ce téléphone, dans le dossier privé de l'application.</p></div>`;
 }
+/* v7.3 : sélection de plusieurs livres de la liste, puis rangement d'un coup (lieu et/ou étagère) */
+let SEL=null;
+function selBarHtml(r){return `<div class="selbar" id="selbar"><div class="selbar-h"><b id="selcount">${SEL.size}</b> <span>sélectionné(s)</span>
+   <button type="button" class="linkbtn" id="selall">Tout sélectionner</button><button type="button" class="linkbtn" id="selnone">Aucun</button><button type="button" class="linkbtn" id="selquit">Fermer</button></div>
+   <p class="note" style="margin:2px 0 6px">Touchez les livres à ranger, puis choisissez le nouvel endroit.</p>
+   <div class="ls-f"><select class="chip" id="sel-lieu" aria-label="Lieu"><option value="">Lieu : ne pas changer</option>${LIEUX.map(l=>`<option value="${esc(l)}" translate="no">${esc(l)}</option>`).join('')}</select><input class="chip" id="sel-ray" autocapitalize="characters" autocomplete="off" placeholder="Étagère" aria-label="Étagère"></div>
+   <button type="button" class="primary" id="selgo" style="width:100%;margin-top:8px">Ranger la sélection ici</button></div>`}
+function bindSel(r){const box=$('v-livres');const cnt=()=>{const c=$('selcount');if(c)c.textContent=SEL.size};
+  const mark=()=>box.querySelectorAll('a.book').forEach(a=>{const id=decodeURIComponent(a.getAttribute('href').slice(7));a.closest('li').classList.toggle('sel',SEL.has(id));a.closest('li').classList.add('selmode')});mark();
+  box.onclick=e=>{if(!SEL)return;const a=e.target.closest('a.book');if(!a)return;e.preventDefault();const id=decodeURIComponent(a.getAttribute('href').slice(7));if(SEL.has(id))SEL.delete(id);else SEL.add(id);a.closest('li').classList.toggle('sel',SEL.has(id));cnt()};
+  $('selall').onclick=()=>{r.forEach(b=>SEL.add(b.id));mark();cnt()};$('selnone').onclick=()=>{SEL.clear();mark();cnt()};
+  $('selquit').onclick=()=>{SEL=null;box.onclick=null;toolbarLivres();renderList()};
+  const L=$('sel-lieu'),Rr=$('sel-ray');
+  combo(Rr,()=>shelvesOf(L.value||st.lieu||''),{upper:true,newLabel:'+ Nouvelle étagère…',newPh:'Nouvelle étagère',createLabel:'Créer l\'étagère',createdMsg:'Nouvelle étagère',create:v=>addPlace(L.value||st.lieu||'',v)});
+  $('selgo').onclick=()=>{const l=L.value,ry=Rr.value.trim().toUpperCase();
+    if(!SEL.size){toast('Touchez d\'abord les livres à ranger');return}if(!l&&!ry){toast('Choisissez un lieu ou une étagère');Rr.focus();return}
+    let n=0;SEL.forEach(id=>{const d=data[id];if(!d)return;let ch=false;if(l&&d.lieu!==l){d.lieu=l;ch=true}if(ry&&String(d.emplacement||'')!==ry){d.emplacement=ry;ch=true}if(ch)n++});
+    if(n)persist();toast(n?`${n} livre${n>1?'s':''} rangé${n>1?'s':''} : ${[l,ry].filter(Boolean).join(' · ')}`:'Rien à changer');SEL=null;box.onclick=null;toolbarLivres();renderList()}}
 function renderList(){
   if(!books.length){$('vsub').textContent='';$('v-livres').innerHTML=welcome();$('w-import').onclick=importBackup;return}
   const r=filtered();const shown=r.slice(0,st.limit);
   const tot=st.envie?books.filter(b=>b.envie).length:books.filter(b=>!b.envie).length;
   $('vsub').textContent=`${r.length} / ${tot}`;
-  const remind=needBackupReminder();
-  $('v-livres').innerHTML=(remind?`<a class="alert" href="#reglages" data-open="Sauvegarde" style="text-decoration:none;border-color:var(--accent);background:var(--accent-soft)">💾 ${autoInfo().error?'La sauvegarde automatique a échoué : touchez ici pour vérifier.':'Pensez à sauvegarder vos livres (Google Drive, Dropbox…) : touchez ici.'}</a>`:'')+(st.envie?`<p class="note">Votre liste d'envies : les livres que vous voulez acheter. Ils ne comptent pas dans votre bibliothèque.</p>`:'')+`<div class="count">${r.length} ${HASTYPES&&st.type!=='livre'?'élément':'livre'}${r.length>1?'s':''}${r.length<tot?' trouvé'+(r.length>1?'s':''):''}${st.envie?' dans la liste d\'envies':''}</div>`+legend()+
+  const remind=needBackupReminder()&&!SEL;
+  $('v-livres').innerHTML=(SEL?selBarHtml(r):'')+(remind?`<a class="alert" href="#reglages" data-open="Sauvegarde" style="text-decoration:none;border-color:var(--accent);background:var(--accent-soft)">💾 ${autoInfo().error?'La sauvegarde automatique a échoué : touchez ici pour vérifier.':'Pensez à sauvegarder vos livres (Google Drive, Dropbox…) : touchez ici.'}</a>`:'')+(st.envie?`<p class="note">Votre liste d'envies : les livres que vous voulez acheter. Ils ne comptent pas dans votre bibliothèque.</p>`:'')+`<div class="count">${r.length} ${HASTYPES&&st.type!=='livre'?'élément':'livre'}${r.length>1?'s':''}${r.length<tot?' trouvé'+(r.length>1?'s':''):''}${st.envie?' dans la liste d\'envies':''}</div>`+legend()+
    (r.length?`<ul class="books">${shown.map(bookRow).join('')}</ul>`:`<div class="empty">${HASTYPES?'Aucun élément ne correspond.':'Aucun livre ne correspond.'}<br>Essayez un autre mot ou retirez un filtre.</div>`)+
    (r.length>st.limit?`<button class="more" id="more">Afficher les ${Math.min(150,r.length-st.limit)} suivants (${r.length-st.limit} restants)</button>`:'');
   const m=$('more');if(m)m.onclick=()=>{st.limit+=150;renderList()};
+  if(SEL)bindSel(r);
   const lg=$('v-livres').querySelector('details.legend');if(lg)lg.addEventListener('toggle',()=>{legendOpen=lg.open});
 }
 let legendOpen=false;
@@ -318,7 +339,7 @@ function legend(){
   <div class="lg-tags"><span class="lg"><span class="shelf">A03</span>étagère</span><span class="lg"><span class="tag">prêté</span>livre prêté</span><span class="lg"><span class="tag wish">envie</span>dans la liste d'envies (pas encore acheté)</span><span class="lg"><span class="st st-lu">Lu</span><span class="stars">★★★★☆</span>lecture et note</span></div>
   <p class="note" style="margin:0">Le trait à gauche de chaque livre donne son genre.</p></details>`;
 }
-function goList(f){Object.assign(st,{type:'',q:'',lieu:'',genre:'',rayon:null,rlieu:null,auteur:null,decennie:null,pret:false,statut:'',tag:'',serie:null,envie:false,retard:false,sanscouv:false,limit:150},f);scrollPos.livres=0;if(location.hash==='#livres')show('livres');else location.hash='livres'}
+function goList(f){SEL=null;Object.assign(st,{type:'',q:'',lieu:'',genre:'',rayon:null,rlieu:null,auteur:null,decennie:null,pret:false,statut:'',tag:'',serie:null,envie:false,retard:false,sanscouv:false,limit:150},f);scrollPos.livres=0;if(location.hash==='#livres')show('livres');else location.hash='livres'}
 
 /* ===== Fiche ===== */
 const wdTried={};
@@ -1863,13 +1884,21 @@ function renderScan(){
   const drawLast=()=>{const box=$('s-last');if(!box||box.hidden)return;
     const ids=pref.get('derscans',[]).filter(id=>data[id]).slice(0,10);
     const dls=new Map();const dlFor=l=>{l=l||'';if(!dls.has(l))dls.set(l,'lsshelves'+dls.size);return dls.get(l)};
-    box.innerHTML=ids.length?`<div class="section">Derniers livres scannés</div><p class="note" style="margin:0 0 6px">Corrigez le lieu ou l'étagère directement ici : c'est enregistré tout de suite.</p><ul class="lastscan">${ids.map(id=>{const d=data[id];const ls=[...LIEUX];if(d.lieu&&!ls.includes(d.lieu))ls.unshift(d.lieu);
+    box.innerHTML=ids.length?`<div class="section">Derniers livres scannés</div><p class="note" style="margin:0 0 6px">Corrigez le lieu ou l'étagère directement ici : c'est enregistré tout de suite.</p>
+      <div class="lsbulk"><div class="lsbulk-t">Tout ranger au même endroit</div><div class="ls-f"><select class="chip" id="lsb-lieu" aria-label="Lieu"><option value="">Lieu : ne pas changer</option>${LIEUX.map(l=>`<option value="${esc(l)}" translate="no">${esc(l)}</option>`).join('')}</select><input class="chip" id="lsb-ray" autocapitalize="characters" autocomplete="off" placeholder="Étagère" aria-label="Étagère"></div>
+      <button type="button" class="primary" id="lsb-go" style="width:100%;margin-top:8px"><span>Appliquer aux derniers livres scannés</span> (${ids.length})</button></div><ul class="lastscan">${ids.map(id=>{const d=data[id];const ls=[...LIEUX];if(d.lieu&&!ls.includes(d.lieu))ls.unshift(d.lieu);
       return `<li data-id="${esc(id)}"><a class="ls-t" href="#livre-${esc(id)}"><b translate="no">${esc(d.titre||'(sans titre)')}</b><span translate="no">${esc(d.auteur||'')}</span></a><div class="ls-f"><select class="chip ls-lieu" aria-label="Lieu"><option value="">Lieu : aucun</option>${ls.map(l=>`<option value="${esc(l)}" translate="no" ${l===(d.lieu||'')?'selected':''}>${esc(l)}</option>`).join('')}<option value="*">+ Nouveau lieu…</option></select><input class="chip ls-ray" list="${dlFor(d.lieu)}" autocapitalize="characters" autocomplete="off" placeholder="Étagère" aria-label="Étagère" value="${esc(d.emplacement||'')}"></div></li>`}).join('')}</ul>${[...dls].map(([l,id])=>`<datalist id="${id}">${shelvesOf(l).map(x=>`<option value="${esc(x)}">`).join('')}</datalist>`).join('')}`:`<p class="note">Aucun livre scanné pour l'instant.</p>`;
     box.querySelectorAll('li[data-id]').forEach(li=>{const id=li.dataset.id;
       const save=(k,v)=>{const d=data[id];if(!d||(d[k]||'')===v)return;if(v)d[k]=v;else delete d[k];persist();toast('Correction enregistrée')};
       li.querySelector('.ls-lieu').onchange=e=>{const sel=e.target;if(sel.value!=='*'){save('lieu',sel.value);return drawLast()}askInline(sel,'Nouveau lieu',false,v=>{if(v){addPlace(v,'');save('lieu',v)}drawLast()})};
       const r=li.querySelector('.ls-ray');combo(r,()=>shelvesOf(data[id]&&data[id].lieu||''),{upper:true,newLabel:'+ Nouvelle étagère…',newPh:'Nouvelle étagère',createLabel:'Créer l\'étagère',createdMsg:'Nouvelle étagère',create:v=>addPlace(data[id]&&data[id].lieu||'',v)});r.onchange=()=>{r.value=r.value.trim().toUpperCase();save('emplacement',r.value)};
-      r.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();r.blur()}}})};
+      r.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();r.blur()}}});
+    /* v7.3 : mettre d'un coup tous ces livres sur le même lieu et la même étagère */
+    const bl=$('lsb-lieu'),br=$('lsb-ray'),bg=$('lsb-go');
+    if(bl&&br&&bg){combo(br,()=>shelvesOf(bl.value||''),{upper:true,newLabel:'+ Nouvelle étagère…',newPh:'Nouvelle étagère',createLabel:'Créer l\'étagère',createdMsg:'Nouvelle étagère',create:v=>addPlace(bl.value||'',v)});
+      bg.onclick=()=>{const l=bl.value,r=br.value.trim().toUpperCase();if(!l&&!r){toast('Choisissez un lieu ou une étagère');br.focus();return}
+        let n=0;ids.forEach(id=>{const d=data[id];if(!d)return;let ch=false;if(l&&d.lieu!==l){d.lieu=l;ch=true}if(r&&String(d.emplacement||'')!==r){d.emplacement=r;ch=true}if(ch)n++});
+        if(n)persist();toast(n?`${n} livre${n>1?'s':''} rangé${n>1?'s':''} : ${[l,r].filter(Boolean).join(' · ')}`:'Rien à changer');drawLast()}}};
   $('s-lastbtn').onclick=()=>{const box=$('s-last');box.hidden=!box.hidden;$('s-lastbtn').textContent=box.hidden?'10 derniers livres scannés':'Masquer les derniers livres scannés';drawLast();if(!box.hidden)box.scrollIntoView({behavior:'smooth',block:'start'})};
  $('s-quick').onchange=e=>pref.set('quick',e.target.checked);$('s-envie').onchange=e=>pref.set('scanenvie',e.target.checked);
   const out=html=>{const o=$('s-out');if(!o)return;o.innerHTML=html;o.hidden=!html};
