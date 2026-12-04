@@ -1186,6 +1186,23 @@ function catBest(text){
   const ls=String(text||'').split(/\n+/).map(l=>l.replace(/[^A-Z0-9 \-./]/g,'').replace(/\s+/g,' ').replace(/^[\s\-./]+|[\s\-./]+$/g,'').trim()).filter(Boolean);
   let best='',sc=0;for(const l of ls){const dg=(l.match(/\d/g)||[]).length;if(dg<2||l.length<4)continue;const v=dg*2+Math.min(l.length,20)-(l.length>24?l.length-24:0);if(v>sc){sc=v;best=l}}
   return best}
+/* v7.6 : lire le titre sur la photo d'une couverture (Tesseract, sur le téléphone, rien n'est envoyé), puis chercher ce texte dans les catalogues */
+let covOcrW=null;
+function coverOcrWorker(){if(!covOcrW)covOcrW=(async()=>{if(!window.Tesseract)await loadScript('ocr/tesseract.min.js');
+  const w=await Tesseract.createWorker('eng',1,{workerPath:'ocr/worker.min.js',corePath:'ocr/tesseract-core-lstm.wasm.js',langPath:'ocr',gzip:true,cacheMethod:'none',workerBlobURL:false});
+  await w.setParameters({tessedit_pageseg_mode:'11'});return w})().catch(e=>{covOcrW=null;throw e});return covOcrW}
+function imgCanvas(src,max){return new Promise((ok,ko)=>{const im=new Image();im.onload=()=>{const k=Math.min(1,max/Math.max(im.naturalWidth,im.naturalHeight));const c=document.createElement('canvas');c.width=Math.round(im.naturalWidth*k);c.height=Math.round(im.naturalHeight*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);ok(c)};im.onerror=ko;im.src=src})}
+function ocrLines(d){const out=[];const add=l=>{if(l&&l.text&&l.bbox)out.push({t:l.text,h:l.bbox.y1-l.bbox.y0,y:l.bbox.y0,c:l.confidence||0})};
+  if(d&&Array.isArray(d.lines)&&d.lines.length)d.lines.forEach(add);else (d&&d.blocks||[]).forEach(b=>(b.paragraphs||[]).forEach(p=>(p.lines||[]).forEach(add)));return out}
+/* texte à chercher : les lignes écrites le plus gros (titre, auteur), sans les mots isolés illisibles */
+function coverQuery(lines){
+  const clean=t=>String(t).replace(/[|_~=<>{}\[\]\\@#*^"“”«»]/g,' ').replace(/[^\p{L}\p{N}' ,.:!?&-]/gu,' ').replace(/\s+/g,' ').trim();
+  const L=lines.map(l=>Object.assign({},l,{t:clean(l.t)})).filter(l=>l.c>=45&&(l.t.match(/\p{L}/gu)||[]).length>=3&&!/^(roman|edition|editions|collection|poche|folio|tome|isbn)$/i.test(l.t));
+  if(!L.length)return '';const big=L.slice().sort((a,b)=>b.h-a.h);const hmax=big[0].h;
+  const keep=big.filter(l=>l.h>=hmax*0.45).slice(0,3).sort((a,b)=>a.y-b.y);
+  return keep.map(l=>l.t).join(' ').split(' ').slice(0,10).join(' ')}
+async function coverText(src){const c=await imgCanvas(src,1400);const w=await coverOcrWorker();const r=await w.recognize(ocrPrep(c),{},{blocks:true,text:true});
+  const d=r&&r.data||{};const q=coverQuery(ocrLines(d));return {q,all:String(d.text||'').trim()}}
 async function ocrCatalogue(c){const w=await ocrWorker();const r=await w.recognize(ocrPrep(c));return catBest(r&&r.data&&r.data.text)}
 
 /* ===== Formulaire : ajouter / modifier / supprimer ===== */
@@ -1249,9 +1266,9 @@ function bindCoverPick(cur){
   amzSet();[amzA,gooA].forEach(a=>{a.addEventListener('pointerdown',amzSet);a.addEventListener('focus',amzSet)});
   $('covfile').onclick=()=>$('covfilein').click();
   /* v7.5 : photo de la couverture (appareil photo), et recherche de la photo dans Google Lens */
-  const cc=$('covcam');if(cc)cc.onclick=()=>{if(NATIVE&&Appli.photoCover)takePhoto(d=>{coverImg=d;inp.value='';show(d);toast('Image de couverture ajoutée')});else $('covcamin').click()};
+  const cc=$('covcam');if(cc)cc.onclick=()=>{if(NATIVE&&Appli.photoCover)takePhoto(d=>fetch(d).then(r=>r.blob()).then(take));else $('covcamin').click()};
   $('covcamin').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)take(f)};
-  const cl=$('covlens');if(cl)cl.onclick=()=>lensSearch(d=>{if(!coverImg&&!inp.value){coverImg=d;show(d)}});
+  const cl=$('covlens');if(cl)cl.onclick=()=>lensSearch(d=>{if(!coverImg&&!inp.value)fetch(d).then(r=>r.blob()).then(take)});
   $('covfilein').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)take(f)};
   inp.addEventListener('input',()=>{const u=inp.value.trim();if(u){coverImg=null;show(safeUrl(u))}else show(coverImg)});
   clr.onclick=()=>{coverImg=null;inp.value='';show('')};
@@ -1401,8 +1418,8 @@ function renderForm(b){
     <div class="formbar formtop"><button type="button" class="ghostbtn" id="cancel-top">Annuler</button><button type="submit" class="primary" id="submit-top">${add?'Ajouter':'Enregistrer'}</button></div>
     ${cov?`<div class="found"><img src="${esc(cov)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()"><p class="note" style="margin:0">${add&&pre.isbn?(isEanType(ty)?'Fiche trouvée sur Internet pour le code-barres ':'Fiche trouvée sur Internet pour l\'ISBN ')+esc(pre.isbn)+'. Vérifiez, complétez le lieu et l\'étagère, puis touchez Ajouter.':''}</p></div>`:''}
     ${add&&pre._diag?`<p class="note diag">Recherche du code-barres ${esc(pre.isbn||'')} : ${esc(pre._diag)}. Tapez le titre puis utilisez « Chercher sur Amazon » plus bas pour la couverture.</p>`:''}
-    ${add&&pre.isbn&&!pre.titre&&!isEanType(ty)?`<p class="note diag">${esc(navigator.onLine===false?'Pas de connexion Internet : complétez la fiche à la main.':'Cet ISBN n\'a pas été trouvé sur Internet. Tapez le titre (et l\'auteur si vous le connaissez), puis touchez « Chercher sur Internet avec ce titre ».')}</p>`:''}
-    ${FORM.map(f=>field(f)+(f[0]==='auteur'?`<div class="formbar websearch" style="justify-content:flex-start;margin:-2px 0 4px"><button type="button" class="ghostbtn" id="f-web">🔎 Chercher sur Internet avec ce titre</button>${CAN_LENS?`<button type="button" class="ghostbtn" id="f-lens">📷 <span>Chercher avec une photo (Google Lens)</span></button>`:''}</div><div id="lensmsg"></div><div id="f-webres"></div>`:'')).join('')}
+    ${add&&pre.isbn&&!pre.titre&&!isEanType(ty)?`<p class="note diag">${esc(navigator.onLine===false?'Pas de connexion Internet : complétez la fiche à la main.':'Cet ISBN n\'a pas été trouvé sur Internet. Tapez le titre (et l\'auteur si vous le connaissez), puis touchez « Chercher sur Internet avec ce titre ». Ou bien touchez « Chercher avec une photo de la couverture ».')}</p>`:''}
+    ${FORM.map(f=>field(f)+(f[0]==='auteur'?`<div class="formbar websearch" style="justify-content:flex-start;margin:-2px 0 4px"><button type="button" class="ghostbtn" id="f-web">🔎 Chercher sur Internet avec ce titre</button><button type="button" class="ghostbtn" id="f-photo">📷 <span>Chercher avec une photo de la couverture</span></button>${CAN_LENS?`<button type="button" class="ghostbtn" id="f-lens">🔍 <span>Chercher avec Google Lens</span></button>`:''}<input type="file" id="f-photoin" accept="image/*" capture="environment" hidden></div><div id="lensmsg"></div><div id="f-webres"></div>`:'')).join('')}
     ${!add&&b.pretA?`<button type="button" class="ghostbtn" id="rendu">Le livre a été rendu</button>`:''}
     <p class="formmsg" id="formmsg" role="alert" hidden></p>
     <div class="formbar"><button type="button" class="ghostbtn" id="cancel">Annuler</button><button type="submit" class="primary" id="submit">${add?'Ajouter':'Enregistrer'}</button></div>
@@ -1436,22 +1453,33 @@ function renderForm(b){
       if(e.tagName==='SELECT'){if([...e.options].some(o=>o.value===String(v)))e.value=String(v);return}
       e.value=String(v)});
     const ci=$('f-couverture');if(info.couverture&&ci&&!ci.value.trim()&&!coverImg){ci.value=info.couverture;ci.dispatchEvent(new Event('input'))}};
-  const fl=$('f-lens');if(fl)fl.onclick=()=>lensSearch(d=>{const ci=$('f-couverture');if(!coverImg&&ci&&!ci.value){coverImg=d;const pv=$('covprev');if(pv)pv.innerHTML=`<img src="${esc(d)}" alt="">`;const cl=$('covclear');if(cl)cl.hidden=false}});
+  const useAsCover=d=>{const ci=$('f-couverture');if(coverImg||!ci||ci.value)return;fetch(d).then(r=>r.blob()).then(shrinkImage).then(x=>{coverImg=x;const pv=$('covprev');if(pv)pv.innerHTML=`<img src="${esc(x)}" alt="">`;const cl=$('covclear');if(cl)cl.hidden=false}).catch(()=>{})};
+  const fl=$('f-lens');if(fl)fl.onclick=()=>lensSearch(useAsCover);
+  /* v7.6 : photo de la couverture → lecture du titre → recherche dans les catalogues → fiche remplie */
+  const photoGo=async d=>{const box=$('f-webres');if(!box)return;useAsCover(d);box.innerHTML='<p>Lecture du texte de la couverture…</p>';
+    let r={q:''};try{r=await within(coverText(d),45000)||{q:''}}catch(e){}
+    if(!$('f-webres'))return;
+    if(!r.q){box.innerHTML='<p class="formmsg">Le texte de la couverture n\'a pas pu être lu. Reprenez la photo de face, bien éclairée, la couverture remplissant l\'image.</p>';return}
+    $('f-titre').value=r.q;$('f-auteur').value=$('f-auteur').value||'';msg('');
+    box.innerHTML=`<p class="note"><span>Texte lu sur la couverture</span> : « <b translate="no">${esc(r.q)}</b> »</p>`;
+    await webGo(r.q,true)};
+  $('f-photo').onclick=()=>{if(NATIVE&&window.Appli&&Appli.photoCover)takePhoto(photoGo);else $('f-photoin').click()};
+  $('f-photoin').onchange=e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const rd=new FileReader();rd.onload=()=>photoGo(rd.result);rd.readAsDataURL(f)};
   const wb=$('f-web');
-  const webGo=async()=>{const q=[$('f-titre').value,$('f-auteur').value].join(' ').replace(/\s+/g,' ').trim();const box=$('f-webres');
+  const webGo=async(q0,fromPhoto)=>{const q=(typeof q0==='string'?q0:[$('f-titre').value,$('f-auteur').value].join(' ')).replace(/\s+/g,' ').trim();const box=$('f-webres');const pre0=fromPhoto?box.innerHTML:'';
     if(!q){msg('Tapez d\'abord le titre (et l\'auteur si vous le connaissez).');$('f-titre').focus();return}msg('');
     const t=ty,cat=($('f-catalogue')&&$('f-catalogue').value.trim().toUpperCase())||'';
-    box.innerHTML='<p>Recherche sur Internet…</p>';wb.disabled=true;
+    box.innerHTML=pre0+'<p>Recherche sur Internet…</p>';wb.disabled=true;
     const list=await findByText(q,t,t==='cd'?cat:'').catch(()=>[]);
     wb.disabled=false;if(!$('f-webres'))return;
-    if(!list.length){box.innerHTML=`<p class="formmsg">${navigator.onLine===false?'Pas de connexion Internet.':'Rien trouvé avec ce titre. Essayez avec moins de mots, ou ajoutez l\'auteur.'}</p>`;return}
-    box.innerHTML=`<div class="section">Trouvés : touchez le vôtre</div>${pickListHtml(list)}<div class="formbar" style="justify-content:flex-start"><button type="button" class="ghostbtn" id="f-webno">Aucun ne correspond</button></div>`;
+    if(!list.length){box.innerHTML=pre0+`<p class="formmsg">${navigator.onLine===false?'Pas de connexion Internet.':fromPhoto?'Rien trouvé avec le texte lu. Corrigez le titre ci-dessus (gardez les mots importants), puis touchez « Chercher sur Internet avec ce titre ».':'Rien trouvé avec ce titre. Essayez avec moins de mots, ou ajoutez l\'auteur.'}</p>`;return}
+    box.innerHTML=pre0+`<div class="section">Trouvés : touchez le vôtre</div>${pickListHtml(list)}<div class="formbar" style="justify-content:flex-start"><button type="button" class="ghostbtn" id="f-webno">Aucun ne correspond</button></div>`;
     $('f-webno').onclick=()=>{box.innerHTML=''};
     box.querySelectorAll('.covpickbtn').forEach(x=>x.onclick=async()=>{const c=list[+x.dataset.i];box.innerHTML='<p>Récupération de la fiche…</p>';
       const info=await pickInfo(c,t,cat).catch(()=>Object.assign({},c));if(!$('f-webres'))return;
       fillForm(info);box.innerHTML='<p class="isbnok">✓ Fiche remplie. Vérifiez-la et complétez le lieu et l\'étagère.</p>';
       $('f-titre').scrollIntoView({behavior:'smooth',block:'center'})})};
-  wb.onclick=webGo;
+  wb.onclick=()=>webGo();
   if(add&&fromScan&&pre.isbn&&!pre.titre&&!isEanType(ty))setTimeout(()=>{const f=$('f-titre');if(f)f.focus()},80);
   if(goCover){goCover=false;const pk=document.querySelector('.covpick');if(pk)setTimeout(()=>{pk.closest('.fld').scrollIntoView({block:'start'});pk.classList.add('flash')},60)}
   const r=$('rendu');if(r)r.onclick=()=>{$('f-pretA').value='';$('f-datePret').value='';$('f-retourPrevu').value='';r.hidden=true};
