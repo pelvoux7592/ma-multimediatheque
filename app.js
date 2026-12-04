@@ -1217,6 +1217,9 @@ const FORM=[['type','Type','typesel'],['titre','Titre','text',1],['auteur','Aute
 const FK=FORM.filter(f=>f[0][0]!=='#');
 /* Couverture choisie à la main : image collée ou prise dans la galerie, réduite et gardée dans la fiche */
 let coverImg=null;
+/* v7.7 : dernière photo de couverture prise, gardée sur le téléphone pour pouvoir la remettre */
+let lastPhoto=null;try{lastPhoto=localStorage.getItem('dernphoto')}catch(e){}
+function keepPhoto(d){lastPhoto=d;try{localStorage.setItem('dernphoto',d)}catch(e){}const b=$('covmine');if(b)b.hidden=false}
 function shrinkImage(blob){return new Promise((res,rej)=>{const u=URL.createObjectURL(blob);const im=new Image();
   im.onload=()=>{const k=Math.min(1,420/im.naturalHeight,300/im.naturalWidth);const c=document.createElement('canvas');c.width=Math.round(im.naturalWidth*k);c.height=Math.round(im.naturalHeight*k);
     c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);res(c.toDataURL('image/jpeg',0.82))};
@@ -1245,7 +1248,7 @@ function bindCoverPick(cur){
   coverImg=/^data:image\//.test(cur||'')?cur:null;
   const prev=$('covprev'),inp=$('f-couverture'),clr=$('covclear');if(!prev)return;
   const show=u=>{prev.innerHTML=u?`<img src="${esc(u)}" alt="" referrerpolicy="no-referrer">`:'';clr.hidden=!u};
-  const take=async blob=>{try{const d=await shrinkImage(blob);coverImg=d;inp.value='';show(d);toast('Image de couverture ajoutée')}catch(e){toast('Cette image n\'a pas pu être lue')}};
+  const take=async(blob,mine)=>{try{const d=await shrinkImage(blob);if(mine)keepPhoto(d);coverImg=d;inp.value='';show(d);toast('Image de couverture ajoutée')}catch(e){toast('Cette image n\'a pas pu être lue')}};
   const z=$('pastezone');
   z.addEventListener('paste',e=>{e.preventDefault();const it=[...((e.clipboardData&&e.clipboardData.items)||[])].find(i=>i.type.startsWith('image/'));
     if(it){take(it.getAsFile());z.blur();return}
@@ -1266,9 +1269,10 @@ function bindCoverPick(cur){
   amzSet();[amzA,gooA].forEach(a=>{a.addEventListener('pointerdown',amzSet);a.addEventListener('focus',amzSet)});
   $('covfile').onclick=()=>$('covfilein').click();
   /* v7.5 : photo de la couverture (appareil photo), et recherche de la photo dans Google Lens */
-  const cc=$('covcam');if(cc)cc.onclick=()=>{if(NATIVE&&Appli.photoCover)takePhoto(d=>fetch(d).then(r=>r.blob()).then(take));else $('covcamin').click()};
-  $('covcamin').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)take(f)};
-  const cl=$('covlens');if(cl)cl.onclick=()=>lensSearch(d=>{if(!coverImg&&!inp.value)fetch(d).then(r=>r.blob()).then(take)});
+  const cc=$('covcam');if(cc)cc.onclick=()=>{if(NATIVE&&Appli.photoCover)takePhoto(d=>fetch(d).then(r=>r.blob()).then(b=>take(b,true)));else $('covcamin').click()};
+  $('covcamin').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)take(f,true)};
+  const cm=$('covmine');if(cm){cm.hidden=!lastPhoto;cm.onclick=()=>{if(!lastPhoto)return;coverImg=lastPhoto;inp.value='';show(lastPhoto);toast('Image de couverture ajoutée')}};
+  const cl=$('covlens');if(cl)cl.onclick=()=>lensSearch(d=>fetch(d).then(r=>r.blob()).then(b=>{if(!coverImg&&!inp.value)take(b,true);else shrinkImage(b).then(keepPhoto)}).catch(()=>{}));
   $('covfilein').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)take(f)};
   inp.addEventListener('input',()=>{const u=inp.value.trim();if(u){coverImg=null;show(safeUrl(u))}else show(coverImg)});
   clr.onclick=()=>{coverImg=null;inp.value='';show('')};
@@ -1400,7 +1404,7 @@ function renderForm(b){
       <a class="ghostbtn" id="covamz" target="_blank" rel="noopener" href="#" data-browser="1">Chercher sur Amazon ↗</a>
       <a class="ghostbtn" id="covgoo" target="_blank" rel="noopener" href="#" data-browser="1">Chercher dans Google Images ↗</a>
       ${CAN_LENS?`<button type="button" class="ghostbtn" id="covlens">🔍 <span>Photographier et chercher avec Google Lens</span></button>`:''}
-      ${CAN_PHOTO?`<button type="button" class="ghostbtn" id="covcam">📷 <span>Photographier la couverture</span></button>`:''}
+      ${CAN_PHOTO?`<button type="button" class="ghostbtn" id="covcam">📷 <span>Photographier la couverture</span></button>`:''}<button type="button" class="ghostbtn" id="covmine" hidden>🖼 <span>Remettre ma dernière photo</span></button>
       <p class="note covhelp">Dans le navigateur, appuyez longuement sur la couverture, puis « Copier l'image ». Revenez ici, touchez le cadre ci-dessus et « Coller ». Un lien Amazon (bouton Partager) marche aussi.</p>
       <button type="button" class="ghostbtn" id="covfile">Choisir une image du téléphone…</button>
       <button type="button" class="linkbtn" id="covclear" ${v?'':'hidden'}>Retirer l'image</button></div></div>
@@ -1453,10 +1457,10 @@ function renderForm(b){
       if(e.tagName==='SELECT'){if([...e.options].some(o=>o.value===String(v)))e.value=String(v);return}
       e.value=String(v)});
     const ci=$('f-couverture');if(info.couverture&&ci&&!ci.value.trim()&&!coverImg){ci.value=info.couverture;ci.dispatchEvent(new Event('input'))}};
-  const useAsCover=d=>{const ci=$('f-couverture');if(coverImg||!ci||ci.value)return;fetch(d).then(r=>r.blob()).then(shrinkImage).then(x=>{coverImg=x;const pv=$('covprev');if(pv)pv.innerHTML=`<img src="${esc(x)}" alt="">`;const cl=$('covclear');if(cl)cl.hidden=false}).catch(()=>{})};
+  const useAsCover=(d,force)=>{const ci=$('f-couverture');if(!ci||(!force&&(coverImg||ci.value)))return;fetch(d).then(r=>r.blob()).then(shrinkImage).then(x=>{keepPhoto(x);if(!force&&(coverImg||ci.value))return;coverImg=x;ci.value='';const pv=$('covprev');if(pv)pv.innerHTML=`<img src="${esc(x)}" alt="">`;const cl=$('covclear');if(cl)cl.hidden=false}).catch(()=>{})};
   const fl=$('f-lens');if(fl)fl.onclick=()=>lensSearch(useAsCover);
   /* v7.6 : photo de la couverture → lecture du titre → recherche dans les catalogues → fiche remplie */
-  const photoGo=async d=>{const box=$('f-webres');if(!box)return;useAsCover(d);box.innerHTML='<p>Lecture du texte de la couverture…</p>';
+  const photoGo=async d=>{const box=$('f-webres');if(!box)return;useAsCover(d,true);box.innerHTML='<p>Lecture du texte de la couverture…</p>';
     let r={q:''};try{r=await within(coverText(d),45000)||{q:''}}catch(e){}
     if(!$('f-webres'))return;
     if(!r.q){box.innerHTML='<p class="formmsg">Le texte de la couverture n\'a pas pu être lu. Reprenez la photo de face, bien éclairée, la couverture remplissant l\'image.</p>';return}
