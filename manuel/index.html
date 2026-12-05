@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <title>Manuel de Ma Bibliothèque</title>
-<meta name="description" content="Manuel d'utilisation de Ma Bibliothèque (version 7.1) : téléphone Android, iPhone et navigateur, ordinateur Windows.">
+<meta name="description" content="Manuel d'utilisation de Ma Bibliothèque (version 8.4) : téléphone Android, iPhone et navigateur, ordinateur Windows.">
 <link rel="icon" href="../icons/favicon-32.png">
 <link rel="apple-touch-icon" href="../icons/apple-touch-icon.png">
 <style>
@@ -77,7 +77,7 @@ footer{max-width:860px;margin:0 auto;padding:20px 16px 40px;color:var(--muted);f
 
 <h1>Ma Bibliothèque</h1>
 <p class="lead">Le manuel d'utilisation, pour le téléphone Android, l'iPhone (ou tout navigateur) et l'ordinateur Windows.</p>
-<p><span class="ver">Version 7.1 · décembre 2026</span></p>
+<p><span class="ver">Version 8.4 · décembre 2026</span></p>
 
 <p>Ma Bibliothèque range vos <b>livres, BD, DVD, CD et CD-ROM</b> : titre, auteur, lieu et étagère, lectures, prêts, séries, liste d'envies, statistiques. On ajoute un livre en scannant son code-barres : l'application retrouve toute seule le titre, l'auteur et la couverture sur Internet.</p>
 <p>Vos données restent <b>chez vous</b> (sur le téléphone ou l'ordinateur). Pas de compte, pas d'abonnement, pas de publicité.</p>
@@ -95,7 +95,7 @@ footer{max-width:860px;margin:0 auto;padding:20px 16px 40px;color:var(--muted);f
  <li><a href="#premiers-pas">Premiers pas</a></li>
  <li><a href="#ajouter">Ajouter des livres, BD, DVD, CD</a></li>
  <li><a href="#consulter">Consulter, chercher, trier</a></li>
- <li><a href="#lectures">Lectures, prêts, envies, séries</a></li>
+ <li><a href="#lectures">Lectures, prêts, emprunts, envies, séries</a></li>
  <li><a href="#couvertures">Couvertures</a></li>
  <li><a href="#rangement">Bibliothèques, lieux et étagères</a></li>
  <li><a href="#inventaire">Inventaire d'une étagère</a></li>
@@ -112,7 +112,7 @@ footer{max-width:860px;margin:0 auto;padding:20px 16px 40px;color:var(--muted);f
 <h2 id="installer">1. Installer l'application</h2>
 
 <h3 id="android">🤖 Sur un téléphone Android</h3>
-<p>L'application est un fichier <b>MaBibliotheque-vX.Y.apk</b> (par exemple <code>MaBibliotheque-v7.1.apk</code>).</p>
+<p>L'application est un fichier <b>MaBibliotheque-vX.Y.apk</b> (par exemple <code>MaBibliotheque-v8.4.apk</code>).</p>
 <ol>
  <li>Sur le téléphone, touchez le fichier .apk que vous avez reçu (dans le message, l'e-mail, Google Drive ou le dossier Téléchargements).</li>
  <li>Touchez <span class="btn">Installer</span>. Si Android demande l'autorisation d'installer des applications de cette source, touchez <span class="btn">Paramètres</span>, activez l'autorisation, puis revenez en arrière.</li>
@@ -163,24 +163,32 @@ footer{max-width:860px;margin:0 auto;padding:20px 16px 40px;color:var(--muted);f
 <p>En bas de l'écran, cinq onglets :</p>
 <table>
 <tr><th>Onglet</th><th>Ce qu'on y trouve</th></tr>
-<tr><td><b>Livres</b></td><td>Tout ce que vous avez rangé : recherche, types, filtres, tris, et le bouton <span class="btn">+ Ajouter un élément</span>.</td></tr>
+<tr><td><b>Collection</b></td><td>Tout ce que vous avez rangé (« Ma collection ») : recherche, lieu, type, filtres, tris, et le bouton rond <span class="btn">+</span> pour ajouter.</td></tr>
 <tr><td><b>Étagères</b></td><td>Vos lieux et leurs étagères, meuble par meuble, et l'inventaire d'une étagère.</td></tr>
 <tr><td><b>Auteurs</b></td><td>Les auteurs de A à Z, et vos séries avec les tomes manquants.</td></tr>
 <tr><td><b>Stats</b></td><td>Nombre de livres, d'auteurs, de pages, lectures, prêts en retard, répartitions.</td></tr>
 <tr><td><b>Réglages</b></td><td>Bibliothèques, lieux, sauvegarde, ordinateur, langue, corbeille, aide et ce manuel.</td></tr>
 </table>
 <p>La touche <b>Retour</b> du téléphone (ou le lien « ‹ Retour » en haut) ramène toujours à l'écran précédent.</p>
-<p><b>Les types</b> : chaque élément est un Livre 📖, une BD 💬, un DVD 📀, un CD 🎵 ou un CD-ROM 💿. Les boutons en haut de la liste (« Tout », « Livres », « BD »…) n'apparaissent que si vous avez plusieurs types.</p>
-<p>Dans la liste, le <b>trait de couleur</b> à gauche indique le genre, et l'étiquette à droite l'étagère. Touchez « Légende des couleurs » pour l'afficher.</p>
+<p><b>L'écran « Ma collection »</b>, de haut en bas :</p>
+<ul>
+ <li>le menu des <b>bibliothèques</b>, si vous en avez plusieurs (avec le choix « Toutes les bibliothèques », voir <a href="#rangement">chapitre 8</a>) ;</li>
+ <li>la <b>recherche</b> et le bouton <span class="btn">Filtres</span>, qui ouvre tous les autres filtres et tris (<a href="#consulter">chapitre 5</a>) ;</li>
+ <li>deux menus rapides : <b>Tous les lieux</b> et <b>Tous les types</b>. Choisissez par exemple « Sceaux » puis « BD » : seules les BD de Sceaux s'affichent. Un menu choisi passe en vert ;</li>
+ <li>la liste, et en bas à droite le bouton rond <span class="btn">+</span> pour ajouter.</li>
+</ul>
+<p><b>Les types</b> : chaque élément est un Livre 📖, une BD 💬, un DVD 📀, un CD 🎵 ou un CD-ROM 💿. Le menu « Tous les types » n'apparaît que si vous avez plusieurs types.</p>
+<p>Dans la liste, le <b>trait de couleur</b> à gauche indique le genre, et l'étagère est écrite à droite. Les titres très longs sont coupés après deux lignes.</p>
+<p>À chaque ouverture, un court message indique la <b>version installée</b> (par exemple « Version installée : 8.4 »).</p>
 <p>Quand la bibliothèque est vide, l'accueil propose trois boutons : <span class="btn">Scanner un livre</span>, <span class="btn">Ajouter un livre à la main</span> et <span class="btn">Reprendre une sauvegarde</span>.</p>
 </div>
-<figure><img src="img/liste.webp" alt="La liste Mes livres avec la recherche, les filtres et les vignettes" width="585" height="1170" loading="lazy"><figcaption>La liste « Mes livres »</figcaption></figure>
+<figure><img src="img/liste.webp" alt="L'écran Ma collection avec la recherche, le bouton Filtres, les menus Lieu et Type et le bouton +" width="585" height="1170" loading="lazy"><figcaption>L'écran « Ma collection »</figcaption></figure>
 </div>
 
 <!-- ================================================================ -->
 <h2 id="ajouter">4. Ajouter des livres, BD, DVD, CD</h2>
 <div class="side"><div>
-<p>Touchez <span class="btn">+ Ajouter un élément</span> dans la liste. L'écran d'ajout s'ouvre :</p>
+<p>Touchez le bouton rond <span class="btn">+</span> en bas à droite de la liste. L'écran d'ajout s'ouvre :</p>
 <ol>
  <li><b>Qu'ajoutez-vous ?</b> Touchez le type : Livre, BD, DVD, CD ou CD-ROM.</li>
  <li><b>Rangement des livres scannés</b> : choisissez le <b>lieu</b> puis l'<b>étagère</b>. Tous les livres scannés ensuite y seront rangés. Pratique pour toute une étagère d'un coup.</li>
@@ -188,7 +196,7 @@ footer{max-width:860px;margin:0 auto;padding:20px 16px 40px;color:var(--muted);f
 </ol>
 <p>Les listes Lieu et Étagère montrent tous vos choix. Tapez quelques lettres pour filtrer, ou touchez <span class="btn">+ Nouveau lieu…</span> / <span class="btn">+ Nouvelle étagère…</span> pour en créer un sur place. Une étagère appartient toujours à un lieu : deux lieux peuvent avoir chacun une étagère « A01 ».</p>
 </div>
-<figure><img src="img/scan.webp" alt="L'écran Ajouter un élément avec le type, le lieu, l'étagère et le bouton caméra" width="585" height="1170" loading="lazy"><figcaption>L'écran d'ajout</figcaption></figure>
+<figure><img src="img/scan.webp" alt="L'écran Ajouter un élément avec le type, la bibliothèque, le lieu, l'étagère et le bouton caméra" width="585" height="1170" loading="lazy"><figcaption>L'écran d'ajout (ici en mode « Toutes les bibliothèques »)</figcaption></figure>
 </div>
 
 <h3>Scanner avec la caméra</h3>
@@ -214,6 +222,17 @@ footer{max-width:860px;margin:0 auto;padding:20px 16px 40px;color:var(--muted);f
  <li>Si rien ne correspond, touchez <span class="btn">Aucun ne correspond</span> et remplissez la fiche à la main.</li>
 </ol>
 <p>Sur l'écran d'ajout, la case <b>« Chercher par le titre »</b> fait la même recherche directement. Le bouton <span class="btn">Ajout manuel : saisir la fiche</span> ouvre une fiche vide.</p>
+<h3>Chercher avec une photo de la couverture</h3>
+<p>Pour un livre sans code-barres, touchez <span class="btn">📷 Chercher avec une photo de la couverture</span> (sur l'écran d'ajout ou dans la fiche) et photographiez la couverture de face, bien éclairée. Le titre est lu sur la photo, puis cherché sur Internet : touchez le bon livre. La photo devient la couverture du livre, à la place de l'image trouvée sur Internet. <span class="btn">Remettre ma dernière photo</span> (rubrique « Image de couverture ») la remet si besoin.</p>
+<p><span class="tag">Android</span> <span class="btn">🔍 Chercher avec Google Lens</span> envoie la photo à Google Lens, qui reconnaît souvent le livre.</p>
+<div class="side"><div>
+<h3>La fiche de saisie</h3>
+<p>Quand vous ajoutez un élément à la main, la fiche ne montre que l'essentiel : le type, le <b>titre</b>, l'<b>auteur</b>, les boutons de recherche et le <b>rangement</b> (lieu, étagère). Touchez <span class="btn">＋ Plus de détails (éditeur, série, lecture, résumé…)</span> pour tout le reste : éditeur, année, série et tome, genre, ISBN, lecture, prêt, emprunt, résumé et couverture.</p>
+<p>Une petite croix <b>×</b> au bout d'un champ le vide d'un geste.</p>
+<p>Si vous avez plusieurs bibliothèques et que « Toutes les bibliothèques » est choisi, un menu <b>Bibliothèque où ajouter</b> indique où va le livre ; changez-le si besoin (voir <a href="#rangement">chapitre 8</a>).</p>
+</div>
+<figure><img src="img/ajouter.webp" alt="La fiche de saisie avec le titre, l'auteur, les boutons de recherche et le rangement" width="585" height="1170" loading="lazy"><figcaption>La fiche de saisie</figcaption></figure>
+</div>
 
 <h3>BD, DVD, CD et CD-ROM</h3>
 <ul>
@@ -234,22 +253,38 @@ footer{max-width:860px;margin:0 auto;padding:20px 16px 40px;color:var(--muted);f
 <h2 id="consulter">5. Consulter, chercher, trier</h2>
 <div class="side"><div>
 <p><b>Rechercher</b> : la barre en haut de la liste cherche dans le titre, l'auteur, l'éditeur, l'ISBN, l'étagère, la série et les étiquettes.</p>
-<p><b>Filtrer</b> : les boutons dessous filtrent par type, par lieu, par étagère, par statut de lecture (« Lecture : tous »), la liste d'envies et les livres prêtés. Le filtre « Sans couverture » montre ceux qui n'ont pas encore d'image.</p>
-<p><b>Trier</b> : par titre, auteur, année, étagère, derniers ajoutés, note, ou série et tome.</p>
+<p><b>Lieu et type</b> : les deux menus sous la recherche choisissent un lieu et un type d'un geste.</p>
+<p><b>Filtrer</b> : touchez <span class="btn">Filtres</span>. Le panneau qui s'ouvre propose : <span class="btn">Sélectionner</span> (plusieurs livres à la fois, voir plus bas), le statut de lecture (« Lecture : tous »), la liste d'envies, les livres prêtés, les livres empruntés, les étiquettes, l'étagère, le genre et le tri. Touchez de nouveau <span class="btn">Filtres</span> pour le refermer. Le bouton affiche le nombre de filtres actifs (par exemple « Filtres 2 »), et <span class="btn">Tout effacer</span> les retire tous. Le filtre « Sans couverture » (depuis Réglages › Couvertures) montre ceux qui n'ont pas encore d'image.</p>
+<p><b>Sélection multiple</b> : <span class="btn">Sélectionner</span> fait apparaître une case devant chaque livre. Cochez-en plusieurs, puis <span class="btn">Tout ranger</span> pour leur donner d'un coup le même lieu et la même étagère.</p>
+<p><b>Trier</b> (dans Filtres) : par titre, auteur, année, étagère, derniers ajoutés, note, série et tome, ou date de retour.</p>
 <p><b>La fiche</b> : touchez un élément pour voir sa fiche : couverture, informations, résumé, autres livres du même auteur et de la même étagère. Touchez le nom de l'auteur pour voir tous ses livres.</p>
 <ul>
  <li><span class="btn">Modifier</span> ouvre le formulaire pour corriger ou compléter.</li>
- <li><span class="btn">Supprimer</span> le met à la <a href="#corbeille">corbeille</a> (on peut le récupérer pendant 30 jours).</li>
+ <li><span class="btn">Supprimer</span>, tout en bas de la fiche, le met à la <a href="#corbeille">corbeille</a> après confirmation (on peut le récupérer pendant 30 jours).</li>
 </ul>
 <p><b>Auteurs</b> : l'onglet Auteurs liste les auteurs de A à Z, avec leur nombre de livres. Un champ permet de chercher un auteur, et un bouton les trie par nombre de livres.</p>
 </div>
 <figure><img src="img/fiche.webp" alt="La fiche d'un livre avec la couverture, le statut de lecture et les informations" width="585" height="1170" loading="lazy"><figcaption>La fiche d'un livre</figcaption></figure>
 </div>
+<div class="shots"><figure><img src="img/filtres.webp" alt="Le panneau Filtres ouvert" width="585" height="1170" loading="lazy"><figcaption>Le panneau « Filtres »</figcaption></figure></div>
 
 <!-- ================================================================ -->
-<h2 id="lectures">6. Lectures, prêts, envies, séries</h2>
+<h2 id="lectures">6. Lectures, prêts, emprunts, envies, séries</h2>
 <p><b>Mes lectures</b> : sur la fiche, choisissez <b>À lire</b>, <b>En cours</b> ou <b>Lu</b>, donnez une note de 1 à 5 étoiles et touchez <span class="btn">Écrire mon avis</span>. La date de lecture se remplit toute seule quand vous marquez un livre comme lu. Pour un DVD, on parle de « Vu », pour un CD de « Écouté ».</p>
 <p><b>Prêts</b> : dans le formulaire <span class="btn">Modifier</span>, remplissez « Prêté à » et, si vous voulez, la date de retour prévue. Les prêts en retard s'affichent en rouge dans la liste et dans les Stats ; le filtre « Prêtés » les regroupe.</p>
+<div class="side"><div>
+<h3>Livres empruntés</h3>
+<p>Pour un livre qu'on vous a prêté (un ami, la médiathèque…), ouvrez <span class="btn">Modifier</span> (ou « Plus de détails » à l'ajout), rubrique <b>Emprunt</b> :</p>
+<ul>
+ <li>cochez <b>Livre emprunté</b> et indiquez qui vous l'a prêté ;</li>
+ <li><b>À rendre le</b> : la date de retour. Laissez ce champ vide s'il n'y a pas de date : le livre est alors simplement marqué « emprunté », sans alerte.</li>
+</ul>
+<p>Dans la liste, ces livres portent l'étiquette <b>emprunté</b>, ou <b>à rendre</b> en rouge quand la date est passée. Dès qu'une date est dépassée, un <b>bandeau rouge</b> s'affiche en haut de la liste à l'ouverture, toutes bibliothèques confondues. Touchez-le pour voir vos livres empruntés, du plus urgent au moins urgent. Le bouton <span class="btn">Empruntés</span> du panneau Filtres les regroupe aussi.</p>
+<p>Sur la fiche, <span class="btn">Je l'ai rendu</span> retire le livre de votre collection : il va à la corbeille (récupérable pendant 30 jours).</p>
+<p>Astuce : rangez les livres empruntés dans une bibliothèque à part, par exemple « Livres empruntés » (voir <a href="#rangement">chapitre 8</a>).</p>
+</div>
+<figure><img src="img/emprunts.webp" alt="La liste des livres empruntés, avec un livre à rendre en retard" width="585" height="1170" loading="lazy"><figcaption>Les livres empruntés</figcaption></figure><figure><img src="img/emprunt-fiche.webp" alt="La fiche d'un livre emprunté avec la date de retour dépassée" width="585" height="1170" loading="lazy"><figcaption>Un livre à rendre</figcaption></figure>
+</div>
 <p><b>Liste d'envies</b> : cochez « Liste d'envies » dans le formulaire (ou sur l'écran d'ajout) pour un livre que vous voulez acheter. Ces livres ne comptent pas dans la bibliothèque. Le bouton « Liste d'envies » de la liste les montre. Une fois le livre acheté, décochez la case.</p>
 <p><b>Étiquettes</b> : des mots libres séparés par des virgules (par exemple « cadeau, à relire »), pour retrouver vos livres autrement.</p>
 
@@ -270,7 +305,8 @@ footer{max-width:860px;margin:0 auto;padding:20px 16px 40px;color:var(--muted);f
 <ul>
  <li><span class="btn">Chercher sur Amazon</span> ou <span class="btn">Chercher dans Google Images</span> ouvre le navigateur. Appuyez longuement sur l'image, puis « Copier l'image ».</li>
  <li>Revenez dans l'application, touchez le cadre « Touchez ici, puis Coller » et choisissez <span class="btn">Coller</span>.</li>
- <li><span class="btn">Choisir une image du téléphone…</span> prend une photo de votre galerie ; <span class="btn">Retirer l'image</span> l'enlève.</li>
+ <li><span class="btn">📷 Photographier la couverture</span> prend une photo du livre ; <span class="btn">Choisir une image du téléphone…</span> prend une image de votre galerie ; <span class="btn">Retirer l'image</span> l'enlève.</li>
+ <li><span class="tag">Android</span> <span class="btn">🔍 Photographier et chercher avec Google Lens</span> retrouve l'image du livre sur Internet.</li>
 </ul>
 <p><span class="tag">Ordinateur</span> Les couvertures du programme PC sont rangées dans le dossier <b>Couvertures</b>, à côté du fichier des livres. Elles sont envoyées au téléphone par l'échange (<a href="#synchro">chapitre 14</a>).</p>
 
@@ -291,8 +327,20 @@ footer{max-width:860px;margin:0 auto;padding:20px 16px 40px;color:var(--muted);f
 <ul>
  <li>Réglages › <b>Bibliothèques</b> › <b>Nouvelle bibliothèque</b> : tapez son nom, puis <span class="btn">Créer</span>. Elle s'ouvre, vide.</li>
  <li><span class="btn">Renommer</span> change le nom de la bibliothèque ouverte ; <span class="btn">Supprimer…</span> l'efface avec ses livres, après confirmation. Faites une sauvegarde avant.</li>
- <li>Pour changer de bibliothèque, touchez son nom dans Réglages, ou utilisez le menu en haut de « Mes livres ».</li>
+ <li>Pour changer de bibliothèque, touchez son nom dans Réglages, ou utilisez le menu en haut de « Ma collection ».</li>
 </ul>
+<div class="side"><div>
+<h3>Toutes les bibliothèques ensemble</h3>
+<p>Le menu en haut de « Ma collection » propose en premier <b>Toutes les bibliothèques</b>. Avec ce choix, la liste, la recherche, les filtres, les étagères et les statistiques portent sur l'ensemble de vos bibliothèques. Chaque fiche indique de quelle bibliothèque vient le livre.</p>
+<ul>
+ <li>Vous pouvez modifier un livre : la modification est enregistrée dans sa propre bibliothèque.</li>
+ <li>Pour un ajout, le menu <b>Bibliothèque où ajouter</b> (écran d'ajout et fiche de saisie) choisit où va le livre, sans quitter le mode « Toutes ». Votre choix est gardé pour les ajouts suivants.</li>
+ <li>Par prudence, « Effacer toute la bibliothèque » est bloqué dans ce mode : choisissez d'abord une seule bibliothèque.</li>
+</ul>
+<p>Le choix est gardé à la prochaine ouverture. Pour revenir à une seule bibliothèque, choisissez-la dans le même menu.</p>
+</div>
+<figure><img src="img/toutes.webp" alt="Le menu Toutes les bibliothèques en haut de Ma collection" width="585" height="1170" loading="lazy"><figcaption>« Toutes les bibliothèques »</figcaption></figure>
+</div>
 
 <!-- ================================================================ -->
 <h2 id="inventaire">9. Inventaire d'une étagère</h2>
@@ -405,7 +453,7 @@ footer{max-width:860px;margin:0 auto;padding:20px 16px 40px;color:var(--muted);f
 </ul>
 <p><b>Langue</b> : Automatique (la langue de l'appareil), Français, English, Deutsch, Español, Italiano, Nederlands, Português et 日本語. Vos titres, auteurs et notes ne sont jamais traduits.</p>
 <p><b>Zone dangereuse</b> : <span class="btn">Effacer toute la bibliothèque…</span> vide la bibliothèque ouverte, après confirmation. Si elle est reliée à l'ordinateur, la liaison est d'abord coupée, pour que les livres de l'ordinateur ne soient pas effacés.</p>
-<p>Le numéro de version de l'application est indiqué tout en bas des Réglages.</p>
+<p>Le numéro de version de l'application est indiqué tout en bas des Réglages, et rappelé à chaque ouverture (« Version installée : … »).</p>
 </div>
 <figure><img src="img/reglages.webp" alt="Les Réglages rangés en rubriques" width="585" height="1170" loading="lazy"><figcaption>Les Réglages</figcaption></figure>
 </div>
@@ -418,6 +466,8 @@ footer{max-width:860px;margin:0 auto;padding:20px 16px 40px;color:var(--muted);f
 <details><summary>Faut-il Internet ?</summary><p>Non pour consulter et modifier vos livres. Oui pour trouver un livre par son ISBN ou son titre, chercher les couvertures et échanger avec l'ordinateur.</p></details>
 <details><summary>Où sont mes livres ?</summary><p><span class="tag">Android</span> Dans le dossier privé de l'application, sur le téléphone. <span class="tag">iPhone / web</span> Dans la mémoire du navigateur de l'appareil. <span class="tag">Ordinateur</span> Dans le fichier Bibliotheque-donnees.json, à côté du programme. Rien n'est envoyé ailleurs, sauf vers la sauvegarde ou le dossier d'échange que vous avez choisis.</p></details>
 <details><summary>Je change de téléphone.</summary><p>Sur l'ancien, vérifiez que la sauvegarde automatique est récente (Réglages › Sauvegarde), ou faites une copie à la main. Sur le nouveau, installez l'application, puis Réglages › Sauvegarde › Reprendre une sauvegarde… et choisissez le fichier.</p></details>
+<details><summary>Où est passé le bouton « + Ajouter un élément » ?</summary><p>Depuis la version 8.0, c'est le bouton rond <b>+</b> en bas à droite de « Ma collection ». Les autres boutons du haut (envies, prêtés, lecture, genre, tri…) sont dans <b>Filtres</b>.</p></details>
+<details><summary>Je ne retrouve pas un livre que je viens d'ajouter.</summary><p>Vérifiez la bibliothèque choisie en haut de la liste, les menus Lieu et Type, et le chiffre sur le bouton Filtres : un filtre est peut-être actif. <span class="btn">Tout effacer</span> (dans Filtres) les retire.</p></details>
 <details><summary>J'ai supprimé un livre par erreur.</summary><p>Réglages › Corbeille › Ouvrir la corbeille, puis « Restaurer ». Les éléments y restent 30 jours.</p></details>
 <details><summary>Un livre apparaît deux fois.</summary><p>Utilisez Réglages › Doublons, ou supprimez le doublon depuis sa fiche › Supprimer.</p></details>
 <details><summary>Des lettres bizarres apparaissent (« Ã© » au lieu de « é »).</summary><p>Depuis la version 6.9, ces accents abîmés sont corrigés tout seuls à l'ouverture, sur le téléphone comme sur l'ordinateur. Installez une version récente.</p></details>
@@ -427,7 +477,7 @@ footer{max-width:860px;margin:0 auto;padding:20px 16px 40px;color:var(--muted);f
 
 </main>
 <footer>
-<p>Ma Bibliothèque · manuel de la version 7.1 · décembre 2026. Ce manuel est aussi accessible depuis l'application : Réglages › Aide et divers › Aide › <b>Lire le manuel d'utilisation</b>.</p>
+<p>Ma Bibliothèque · manuel de la version 8.4 · décembre 2026. Ce manuel est aussi accessible depuis l'application : Réglages › Aide et divers › Aide › <b>Lire le manuel d'utilisation</b>.</p>
 <p><a href="../">Ouvrir la version web</a> · <a href="#sommaire">Retour au sommaire</a></p>
 </footer>
 <a class="up" href="#" aria-label="Haut de la page">↑</a>
