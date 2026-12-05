@@ -430,3 +430,7 @@ button:disabled{opacity:.6}
 /* v8.3 : bibliothèque des ajouts en mode Toutes */
 .addlib{margin:6px 0}
 .addlib select{border-color:var(--accent)}
+
+/* v8.4 : livres empruntés */
+.tag.borrow{border-color:var(--accent);color:var(--accent)}
+.rendalert{display:block;width:100%;text-align:left;font:inherit;cursor:pointer;border-color:#b3452b;color:#b3452b;background:color-mix(in srgb,#b3452b 8%,transparent)}
