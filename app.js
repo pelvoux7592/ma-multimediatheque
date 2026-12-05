@@ -58,7 +58,7 @@ let toutProxy=null;
 function addLibHtml(id){if(!isTout())return '';
   return `<label class="fld addlib"><span>Bibliothèque où ajouter</span><select id="${id||'addlib'}" class="addlibsel" translate="no">${lib.bibliotheques.map(b=>`<option value="${esc(b.id)}" ${b.id===lib.actif?'selected':''}>${esc(b.nom)}</option>`).join('')}</select></label>`}
 document.addEventListener('change',e=>{const t=e.target;if(!t||!t.classList||!t.classList.contains('addlibsel')||!lib.bibliotheques.some(b=>b.id===t.value))return;
-  lib.actif=t.value;store.save();load();const p=$('presel');if(p){p.outerHTML=preselHtml();bindPresel()}toast((window.T||(x=>x))('Sera ajouté dans la bibliothèque')+' « '+activeLib().nom+' »')});
+  lib.actif=t.value;store.save();load();const p=$('presel');if(p){p.outerHTML=preselHtml();bindPresel()}const fl=$('f-lieu');if(fl&&current==='form'){fl.value=prefLieu();const fe=$('f-emplacement');if(fe)fe.value=prefRayon()}toast((window.T||(x=>x))('Sera ajouté dans la bibliothèque')+' « '+activeLib().nom+' »')});
 function curData(){if(!isTout())return activeLib().livres;
   if(!toutProxy)toutProxy=new Proxy({},{
     get:(t,k)=>{if(typeof k!=='string')return undefined;const f=toutFind(k);return f?f[0].livres[f[1]]:undefined},
@@ -259,6 +259,14 @@ function toolbarLivres(){
   $('tri').onchange=e=>{st.tri=e.target.value;pref.set('tri',st.tri);renderList()};
 }
 /* Lieux et étagères créés à l'avance (encore sans livre) : pref « rangements » = {lieu:[étagères]} par bibliothèque */
+/* v8.5 : lieu et étagère préchoisis pour les ajouts, gardés pour chaque bibliothèque ;
+   seuls les lieux de la bibliothèque qui reçoit les ajouts sont proposés */
+function addLieux(){const L=activeLib(),c=new Map();for(const id in L.livres){const v=L.livres[id];if(v&&!v.corbeille&&v.lieu){const l=String(v.lieu).trim();if(l)c.set(l,(c.get(l)||0)+1)}}
+  const out=[...c].sort((a,b)=>b[1]-a[1]).map(x=>x[0]);Object.keys(extraPlaces()).forEach(l=>{if(l&&!out.includes(l))out.push(l)});return out}
+function prefLieu(){const o=pref.get('lieulib',{})||{};const k=lib.actif;if(Object.prototype.hasOwnProperty.call(o,k))return String(o[k].lieu||'');const g=pref.get('lieu','');return g&&addLieux().includes(g)?g:''}
+function prefRayon(){const o=pref.get('lieulib',{})||{};const k=lib.actif;if(Object.prototype.hasOwnProperty.call(o,k))return String(o[k].rayon||'');const g=pref.get('lieu','');return g&&addLieux().includes(g)?pref.get('rayon',''):''}
+function setPrefLieu(v){const o=pref.get('lieulib',{})||{};const k=lib.actif;o[k]=Object.assign({lieu:'',rayon:prefRayon()},o[k]||{},{lieu:String(v||'')});pref.set('lieulib',o)}
+function setPrefRayon(v){const o=pref.get('lieulib',{})||{};const k=lib.actif;o[k]=Object.assign({lieu:prefLieu(),rayon:''},o[k]||{},{rayon:String(v||'')});pref.set('lieulib',o)}
 function RKEY(){return 'rangements-'+((lib&&lib.actif)||'b0')}
 function extraPlaces(){const o=pref.get(RKEY(),{});return o&&typeof o==='object'&&!Array.isArray(o)?o:{}}
 function addPlace(lieu,rayon){lieu=String(lieu||'').trim();rayon=String(rayon||'').trim().toUpperCase();if(!lieu&&!rayon)return;
@@ -307,8 +315,8 @@ function raySelHtml(){const sh=shelvesOf(st.lieu);if(!sh.length)return'';
     return `<select class="chip" id="raysel" aria-label="Étagère"><option value="*">Toutes les étagères</option>${ls.map(l=>{const rs=l?shelvesOf(l):[...new Set(books.filter(b=>!b.envie&&!b.lieu).map(b=>b.rayon).filter(Boolean).concat(extraPlaces()['']||[]))].sort((a,b)=>a.localeCompare(b,'fr',{numeric:true}));return rs.length?`<optgroup label="${esc(l||'Sans lieu')}">${rs.map(r=>opt(l,r)).join('')}</optgroup>`:''}).join('')}${books.some(b=>!b.rayon&&!b.envie)?`<option value="" ${st.rayon===''?'selected':''}>Sans étagère</option>`:''}</select>`}
   return `<select class="chip" id="raysel" aria-label="Étagère"><option value="*">Toutes les étagères</option>${sh.map(r=>`<option value="${esc(r)}" translate="no" ${st.rayon===r?'selected':''}>${esc(r)}</option>`).join('')}${books.some(b=>!b.rayon&&!b.envie&&(!st.lieu||b.lieu===st.lieu))?`<option value="" ${st.rayon===''?'selected':''}>Sans étagère</option>`:''}</select>`}
 /* Rangement présélectionné pour les prochains livres (mêmes réglages que l'écran de scan) */
-function preselHtml(){const lieu=pref.get('lieu',''),ray=pref.get('rayon','');
-  const ls=[...LIEUX];if(lieu&&!ls.includes(lieu))ls.unshift(lieu);
+function preselHtml(){const lieu=prefLieu(),ray=prefRayon();
+  const ls=addLieux();if(lieu&&!ls.includes(lieu))ls.unshift(lieu);
   const rs=shelvesOf(lieu);if(ray&&!rs.includes(ray))rs.unshift(ray);
   const opt=(v,cur)=>`<option value="${esc(v)}" translate="no" ${v===cur?'selected':''}>${esc(v)}</option>`;
   return `<div class="presel" id="presel"><div class="presel-t">Rangement des livres scannés</div><div class="row">
@@ -318,8 +326,8 @@ function preselHtml(){const lieu=pref.get('lieu',''),ray=pref.get('rayon','');
 function bindPresel(){
   const redraw=()=>{const b=$('presel');if(b){b.outerHTML=preselHtml();bindPresel()}};
   const ask=(sel,key,up)=>askInline(sel,key==='lieu'?'Nouveau lieu':'Nouvelle étagère, ex. B02',up,v=>{if(!v)return redraw();
-    if(key==='lieu')addPlace(v,'');else addPlace(pref.get('lieu',''),v);setP(key,v)});
-  const setP=(key,v)=>{if(key==='lieu'){pref.set('lieu',v);const r=pref.get('rayon','');if(r&&v&&!shelvesOf(v).includes(r)&&shelvesOf('').includes(r))pref.set('rayon','')}else pref.set('rayon',v);redraw()};
+    if(key==='lieu')addPlace(v,'');else addPlace(prefLieu(),v);setP(key,v)});
+  const setP=(key,v)=>{if(key==='lieu'){setPrefLieu(v);const r=prefRayon();if(r&&v&&!shelvesOf(v).includes(r)&&shelvesOf('').includes(r))setPrefRayon('')}else setPrefRayon(v);redraw()};
   const L=$('pl-lieu'),R=$('pl-ray');if(!L)return;
   L.onchange=()=>{if(L.value==='*')ask(L,'lieu',false);else setP('lieu',L.value)};
   R.onchange=()=>{if(R.value==='*')ask(R,'rayon',true);else setP('rayon',R.value)};
@@ -1262,7 +1270,7 @@ const FORM=[['type','Type','typesel'],['titre','Titre','text',1],['auteur','Aute
 const FK=FORM.filter(f=>f[0][0]!=='#');
 /* Couverture choisie à la main : image collée ou prise dans la galerie, réduite et gardée dans la fiche */
 /* v7.9 : numéro de version affiché au lancement (téléphone : versionName ; PC : « 79 (ordinateur) » ; web : WEB_VER) */
-const WEB_VER='8.4';
+const WEB_VER='8.5';
 function appVer(){try{if(NATIVE&&window.Appli&&Appli.version){const v=Appli.version();if(v&&v!=='test')return String(v)}}catch(e){}return NATIVE?WEB_VER:'web '+(window.WEB_VERSION||WEB_VER)}
 let coverImg=null;
 /* v7.7 : dernière photo de couverture prise, gardée sur le téléphone pour pouvoir la remettre */
@@ -1368,7 +1376,7 @@ function invBanner(){const v=invGet();if(!v)return '<div id="s-inv" hidden></div
 function renderInventaire(){
   $('vtitle').textContent='Inventaire';$('toolbar').innerHTML='';
   let v=invGet();
-  const lieu=v?v.lieu:(st.rlieu!=null?st.rlieu:(st.lieu||pref.get('lieu','')||LIEUX[0]||'')),rayon=v?v.rayon:(st.rayon||'');
+  const lieu=v?v.lieu:(st.rlieu!=null?st.rlieu:(st.lieu||prefLieu()||LIEUX[0]||'')),rayon=v?v.rayon:(st.rayon||'');
   const ls=[...LIEUX];if(lieu&&!ls.includes(lieu))ls.unshift(lieu);const rs=shelvesOf(lieu);
   const dates=pref.get('invdates',{});
   const opt=(x,cur)=>`<option value="${esc(x)}" translate="no" ${x===cur?'selected':''}>${esc(x)}</option>`;
@@ -1395,7 +1403,7 @@ function renderInventaire(){
     L.onchange=()=>{st.rlieu=L.value;st.rayon=null;renderInventaire()};Rr.onchange=()=>{st.rlieu=L.value;st.rayon=Rr.value||null;renderInventaire()};
     $('inv-start').onclick=()=>{const r=Rr.value;if(!r)return;pref.set('inv',{lieu:L.value,rayon:r,vus:[],at:today()});renderInventaire()};return}
   $('v-rayons').querySelectorAll('[data-ck]').forEach(x=>x.onclick=()=>{const id=x.dataset.ck;const w=invGet();if(!w)return;const i=w.vus.indexOf(id);if(i>=0)w.vus.splice(i,1);else w.vus.push(id);pref.set('inv',w);renderInventaire()});
-  $('inv-scan').onclick=()=>{pref.set('lieu',v.lieu||'');pref.set('rayon',v.rayon);pref.set('scanenvie',false);location.hash='scanner'};
+  $('inv-scan').onclick=()=>{setPrefLieu(v.lieu||'');setPrefRayon(v.rayon);pref.set('scanenvie',false);location.hash='scanner'};
   $('inv-cancel').onclick=()=>{pref.set('inv',null);toast('Inventaire abandonné');renderInventaire()};
   $('inv-end').onclick=()=>{const all=invBooks(v),miss=all.filter(b=>!v.vus.includes(b.id));
     const finish=msg=>{const d=pref.get('invdates',{});d[invKey(v)]=today();pref.set('invdates',d);pref.set('inv',null);toast(msg);location.hash='rayons'};
@@ -1431,7 +1439,7 @@ function lensBack(){if(!lensWait||current!=='form'||Date.now()-lensWait.at>15*60
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(lensBack,400)});
 function renderForm(b){
   const add=!b;const pre=add?(draft||{}):null;const fromScan=add&&draftScan;draft=null;draftScan=false;
-  const val=k=>(v=>typeof v==='string'&&!ENT_SKIP.has(k)?fixTxt(v):v)(b?(data[b.id][k]||''):(pre[k]||(k==='lieu'?pref.get('lieu',''):k==='emplacement'?pref.get('rayon',''):k==='type'?(addType()==='livre'?'':addType()):k==='genre'&&addType()==='bd'&&!pre.type?'Bande dessinée':'')));
+  const val=k=>(v=>typeof v==='string'&&!ENT_SKIP.has(k)?fixTxt(v):v)(b?(data[b.id][k]||''):(pre[k]||(k==='lieu'?prefLieu():k==='emplacement'?prefRayon():k==='type'?(addType()==='livre'?'':addType()):k==='genre'&&addType()==='bd'&&!pre.type?'Bande dessinée':'')));
   let ty=TYPES[val('type')]?val('type'):'livre';
   $('vtitle').textContent=add?ADDT[ty]:'Modifier';$('vsub').textContent='';$('toolbar').innerHTML='';
   const shelves=shelvesOf(String(val('lieu')||'').trim());
@@ -1465,7 +1473,7 @@ function renderForm(b){
   $('v-form').innerHTML=`<form id="bookform" class="form" novalidate>
     <datalist id="shelves">${shelves.map(s=>`<option value="${esc(s)}">`).join('')}</datalist>
     <datalist id="series">${[...SERIES.values()].map(x=>`<option value="${esc(x.name)}">`).join('')}</datalist>
-    <datalist id="lieux">${LIEUX.map(s=>`<option value="${esc(s)}">`).join('')}</datalist>
+    <datalist id="lieux">${addLieux().map(s=>`<option value="${esc(s)}">`).join('')}</datalist>
     <datalist id="zones">${['2','1','0 (toutes zones)','B','A'].map(s=>`<option value="${s}">`).join('')}</datalist>
     <datalist id="plats">${['Windows','Mac','Windows et Mac','Linux','PlayStation','Nintendo'].map(s=>`<option value="${s}">`).join('')}</datalist>
     ${add?addLibHtml():''}
@@ -1482,7 +1490,7 @@ function renderForm(b){
   </form>`;
   const msg=t=>{const m=$('formmsg');m.textContent=t;m.hidden=!t};
   {const curL=()=>($('f-lieu')||{value:''}).value.trim();
-  combo($('f-lieu'),()=>LIEUX.slice(),{newLabel:'+ Nouveau lieu…',newPh:'Tapez le nom du nouveau lieu',createLabel:'Créer le lieu',createdMsg:'Nouveau lieu',create:v=>addPlace(v,'')});
+  combo($('f-lieu'),()=>add?addLieux():LIEUX.slice(),{newLabel:'+ Nouveau lieu…',newPh:'Tapez le nom du nouveau lieu',createLabel:'Créer le lieu',createdMsg:'Nouveau lieu',create:v=>addPlace(v,'')});
   combo($('f-emplacement'),()=>shelvesOf(curL()),{upper:true,newLabel:'+ Nouvelle étagère…',newPh:'Tapez la nouvelle étagère, ex. B02',createLabel:'Créer l\'étagère',createdMsg:'Nouvelle étagère',create:v=>addPlace(curL(),v)})}
   {const fl=$('f-lieu'),dl=$('shelves');if(fl&&dl)fl.addEventListener('input',()=>{dl.innerHTML=shelvesOf(fl.value.trim()).map(s=>`<option value="${esc(s)}">`).join('')})}
   addClears($('v-form'));
@@ -1556,7 +1564,7 @@ function renderForm(b){
     FK.forEach(([k])=>{if(v[k])rec[k]=v[k];else delete rec[k]});
     if(rec.empruntDe||rec.aRendre)rec.emprunt='1';
     data[id]=rec;
-    if(add){pref.set('lieu',v.lieu);pref.set('rayon',v.emplacement);pref.set('addtype',v.type||'livre')}
+    if(add){setPrefLieu(v.lieu);setPrefRayon(v.emplacement);pref.set('addtype',v.type||'livre')}
     if(fromScan)noteScan(id);
     persist();
     toast(add?((v.type||'livre')==='livre'?'Livre ajouté':'Élément ajouté'):'Modifications enregistrées');
@@ -1999,7 +2007,7 @@ function renderScan(){
   }
   function openDraft(info,pick){
     if(scanPhoto){info.couverture=scanPhoto;scanPhoto=null}
-    const lieu=pref.get('lieu',''),rayon=pref.get('rayon','');
+    const lieu=prefLieu(),rayon=prefRayon();
     if(pref.get('scanenvie',false))info.envie='1';else{if(lieu)info.lieu=lieu;if(rayon)info.emplacement=rayon}
     /* Ajout rapide : un résultat choisi dans la liste est ajouté tout de suite, sans passer par la fiche */
     if(pick&&info.titre&&$('s-quick')&&$('s-quick').checked){
@@ -2058,7 +2066,7 @@ function renderScan(){
   }
   /* Livre déjà présent : même rangement → rien ; autre rangement → on le range au lieu/étagère choisis */
   function placeExisting(list,isbn){
-    const lieu=pref.get('lieu',''),rayon=pref.get('rayon','');
+    const lieu=prefLieu(),rayon=prefRayon();
     if(pref.get('scanenvie',false)||(!lieu&&!rayon))return false;
     const mine=list.filter(b=>!b.envie);if(!mine.length)return false;
     const here=b=>(!lieu||b.lieu===lieu)&&(!rayon||b.rayon===rayon);
@@ -2085,7 +2093,7 @@ function renderScan(){
     busyIsbn=false;
     const next=()=>{const c=scanQueue.shift();if(c&&$('s-out'))setTimeout(()=>handle(c),400)};
     if(!$('s-out')){scanQueue=[];return}
-    const lieu=pref.get('lieu',''),rayon=pref.get('rayon','');
+    const lieu=prefLieu(),rayon=prefRayon();
     if(pref.get('scanenvie',false))info.envie='1';else{if(lieu)info.lieu=lieu;if(rayon)info.emplacement=rayon}
     if(scanPhoto){info.couverture=scanPhoto;scanPhoto=null}
     const ok=!!info.titre;
