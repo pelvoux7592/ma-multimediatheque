@@ -55,6 +55,10 @@ function toutFind(k){k=String(k);const i=k.indexOf(TSEP);if(i>0){const L=lib.bib
   for(const L of lib.bibliotheques)if(Object.prototype.hasOwnProperty.call(L.livres,k))return [L,k];return null}
 function libOfKey(k){const f=toutFind(k);return f?f[0]:null}
 let toutProxy=null;
+function addLibHtml(id){if(!isTout())return '';
+  return `<label class="fld addlib"><span>Bibliothèque où ajouter</span><select id="${id||'addlib'}" class="addlibsel" translate="no">${lib.bibliotheques.map(b=>`<option value="${esc(b.id)}" ${b.id===lib.actif?'selected':''}>${esc(b.nom)}</option>`).join('')}</select></label>`}
+document.addEventListener('change',e=>{const t=e.target;if(!t||!t.classList||!t.classList.contains('addlibsel')||!lib.bibliotheques.some(b=>b.id===t.value))return;
+  lib.actif=t.value;store.save();load();const p=$('presel');if(p){p.outerHTML=preselHtml();bindPresel()}toast((window.T||(x=>x))('Sera ajouté dans la bibliothèque')+' « '+activeLib().nom+' »')});
 function curData(){if(!isTout())return activeLib().livres;
   if(!toutProxy)toutProxy=new Proxy({},{
     get:(t,k)=>{if(typeof k!=='string')return undefined;const f=toutFind(k);return f?f[0].livres[f[1]]:undefined},
@@ -1250,7 +1254,7 @@ const FORM=[['type','Type','typesel'],['titre','Titre','text',1],['auteur','Aute
 const FK=FORM.filter(f=>f[0][0]!=='#');
 /* Couverture choisie à la main : image collée ou prise dans la galerie, réduite et gardée dans la fiche */
 /* v7.9 : numéro de version affiché au lancement (téléphone : versionName ; PC : « 79 (ordinateur) » ; web : WEB_VER) */
-const WEB_VER='8.2';
+const WEB_VER='8.3';
 function appVer(){try{if(NATIVE&&window.Appli&&Appli.version){const v=Appli.version();if(v&&v!=='test')return String(v)}}catch(e){}return NATIVE?WEB_VER:'web '+(window.WEB_VERSION||WEB_VER)}
 let coverImg=null;
 /* v7.7 : dernière photo de couverture prise, gardée sur le téléphone pour pouvoir la remettre */
@@ -1456,7 +1460,7 @@ function renderForm(b){
     <datalist id="lieux">${LIEUX.map(s=>`<option value="${esc(s)}">`).join('')}</datalist>
     <datalist id="zones">${['2','1','0 (toutes zones)','B','A'].map(s=>`<option value="${s}">`).join('')}</datalist>
     <datalist id="plats">${['Windows','Mac','Windows et Mac','Linux','PlayStation','Nintendo'].map(s=>`<option value="${s}">`).join('')}</datalist>
-    ${add&&isTout()?`<p class="note libnote">${esc((window.T||(x=>x))('Sera ajouté dans la bibliothèque'))} « ${esc(activeLib().nom)} »</p>`:''}
+    ${add?addLibHtml():''}
     <div class="formbar formtop"><button type="button" class="ghostbtn" id="cancel-top">Annuler</button><button type="submit" class="primary" id="submit-top">${add?'Ajouter':'Enregistrer'}</button></div>
     ${cov?`<div class="found"><img src="${esc(cov)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()"><p class="note" style="margin:0">${add&&pre.isbn?(isEanType(ty)?'Fiche trouvée sur Internet pour le code-barres ':'Fiche trouvée sur Internet pour l\'ISBN ')+esc(pre.isbn)+'. Vérifiez, complétez le lieu et l\'étagère, puis touchez Ajouter.':''}</p></div>`:''}
     ${add&&pre._diag?`<p class="note diag">Recherche du code-barres ${esc(pre.isbn||'')} : ${esc(pre._diag)}. Tapez le titre puis utilisez « Chercher sur Amazon » plus bas pour la couverture.</p>`:''}
@@ -1898,6 +1902,7 @@ function renderScan(){
     <div class="section" style="margin:4px 0 0">Qu'ajoutez-vous ?</div>
     <div class="seg typeseg addtype" role="radiogroup" aria-label="Type">${TYK.map(t=>`<button type="button" data-aty="${t}" role="radio" aria-pressed="${t===ty}"><span aria-hidden="true">${TYPES[t].ic}</span> ${TYPES[t].n}</button>`).join('')}</div>
     ${invBanner()}
+    ${addLibHtml('addlib-s')}
     ${preselHtml()}
     <div class="section" style="margin:4px 0 0">Scanner le code-barres</div>
     <button type="button" class="primary bigscan" id="cam-btn">Lecture automatique par la caméra</button>
