@@ -48,6 +48,22 @@ function normLib(o){
   const one=isDict(o)?(isDict(o.livres)?o.livres:o):{};
   return {format:'ma-bibliotheque-2',actif:'b0',bibliotheques:[{id:'b0',nom:(isDict(o)&&typeof o.nom==='string'&&o.nom.trim())||defName(),livres:one}]};
 }
+function isTout(){return lib.bibliotheques.length>1&&pref.get('tout',false)===true}
+const TSEP='~';
+function toutKeys(){const seen=new Set(),out=[];lib.bibliotheques.forEach(L=>{for(const id in L.livres){const k=seen.has(id)?L.id+TSEP+id:id;seen.add(id);out.push(k)}});return out}
+function toutFind(k){k=String(k);const i=k.indexOf(TSEP);if(i>0){const L=lib.bibliotheques.find(b=>b.id===k.slice(0,i));if(L&&(k.slice(i+1) in L.livres))return [L,k.slice(i+1)]}
+  for(const L of lib.bibliotheques)if(Object.prototype.hasOwnProperty.call(L.livres,k))return [L,k];return null}
+function libOfKey(k){const f=toutFind(k);return f?f[0]:null}
+let toutProxy=null;
+function curData(){if(!isTout())return activeLib().livres;
+  if(!toutProxy)toutProxy=new Proxy({},{
+    get:(t,k)=>{if(typeof k!=='string')return undefined;const f=toutFind(k);return f?f[0].livres[f[1]]:undefined},
+    set:(t,k,v)=>{const f=toutFind(k);if(f)f[0].livres[f[1]]=v;else activeLib().livres[k]=v;return true},
+    deleteProperty:(t,k)=>{const f=toutFind(k);if(f)delete f[0].livres[f[1]];return true},
+    has:(t,k)=>!!toutFind(k),
+    ownKeys:()=>toutKeys(),
+    getOwnPropertyDescriptor:(t,k)=>{const f=toutFind(k);return f?{value:f[0].livres[f[1]],writable:true,enumerable:true,configurable:true}:undefined}});
+  return toutProxy}
 function activeLib(){return lib.bibliotheques.find(b=>b.id===lib.actif)||lib.bibliotheques[0]}
 const pref={get(k,d){try{const v=localStorage.getItem('biblio-'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('biblio-'+k,JSON.stringify(v))}catch(e){}}};
 
@@ -83,7 +99,7 @@ function authorKey(a){return norm(a).replace(/[^a-z0-9 ]/g,' ').split(/\s+/).fil
 function sortName(n){n=n.split(/[,;]/)[0].trim();if(/^collectif$/i.test(n))return'~collectif';const w=n.split(/\s+/);if(w.length>1&&w[0]===w[0].toUpperCase()&&w[0].length>1)return n;return w.length>1?w[w.length-1]+' '+w.slice(0,-1).join(' '):n}
 const safeUrl=u=>/^(https:\/\/|data:image\/(jpeg|png|webp);base64,)/.test(u||'')?u:'';
 
-let data=store.load();
+let data=store.load();if(isTout())data=curData();
 let books=[],byId=new Map(),authors=new Map(),GENRES=[],LIEUX=[],TAGS=[],SERIES=new Map();
 function load(){
   books=Object.keys(data).filter(id=>!(data[id]&&data[id].corbeille)).map(id=>{const v=data[id]||{};const b={id};FIELDS.forEach(f=>b[f]=String(v[f]==null?'':v[f]).trim());
@@ -356,7 +372,7 @@ const wdTried={};
 function renderFiche(b){
   $('vtitle').textContent='Fiche';$('vsub').textContent=b.lieu||'';$('toolbar').innerHTML='';
   const ty=b.type,ean=isEanType(ty);
-  const rows=[['Dessinateur',b.dessinateur],['Acteurs',b.acteurs],['Plateforme',b.plateforme],['N° de catalogue',b.catalogue],[lbl(ty,'editeur','Éditeur'),b.editeur],['Collection',b.collection],['Année',b.annee],['Durée',fmtDur(b.duree)],['Format',b.support],['Zone',b.zone],[lbl(ty,'genre','Genre'),b.genre],['Lieu',b.lieu],['Étagère',b.rayon?`<span class="shelf">${esc(b.rayon)}</span>`:'',1],['Série',b.serie?`<button class="inlink" id="serlink">${esc(b.serie)}</button>${b.tome?' · tome '+esc(b.tome):''}`:'',1],['Pages',ean?'':b.pages],[ean?'Code-barres':'ISBN',b.isbn?`<span class="mono">${esc(b.isbn)}</span>`:'',1],['Ajouté le',fmtDate(b.dateAcq)]].filter(r=>r[1]);
+  const rows=[['Dessinateur',b.dessinateur],['Acteurs',b.acteurs],['Plateforme',b.plateforme],['N° de catalogue',b.catalogue],[lbl(ty,'editeur','Éditeur'),b.editeur],['Collection',b.collection],['Année',b.annee],['Durée',fmtDur(b.duree)],['Format',b.support],['Zone',b.zone],[lbl(ty,'genre','Genre'),b.genre],['Lieu',b.lieu],['Étagère',b.rayon?`<span class="shelf">${esc(b.rayon)}</span>`:'',1],['Série',b.serie?`<button class="inlink" id="serlink">${esc(b.serie)}</button>${b.tome?' · tome '+esc(b.tome):''}`:'',1],['Pages',ean?'':b.pages],[ean?'Code-barres':'ISBN',b.isbn?`<span class="mono">${esc(b.isbn)}</span>`:'',1],['Ajouté le',fmtDate(b.dateAcq)],['Bibliothèque',isTout()?((libOfKey(b.id)||{}).nom||''):'']].filter(r=>r[1]);
   const amz=amzSearch(b);
   const same=b.akey?books.filter(x=>x.akey===b.akey&&x!==b):[];
   const shelf=b.rayon?books.filter(x=>x.rayon===b.rayon&&(x.lieu||'')===(b.lieu||'')&&x!==b):[];
@@ -658,7 +674,7 @@ function renderReglages(){
   $('dgkey').onchange=e=>{pref.set('discogs',e.target.value.trim());toast(e.target.value.trim()?'Clé Discogs enregistrée':'Clé Discogs retirée')};
   $('wipe').onclick=()=>{if(!books.length){toast('La bibliothèque est déjà vide');return}$('wipeconfirm').hidden=false;$('wipe').hidden=true};
   $('wipeno').onclick=()=>{$('wipeconfirm').hidden=true;$('wipe').hidden=false};
-  $('wipeyes').onclick=()=>{if(lib.synchro&&lib.synchro.lib===lib.actif)syncStop();Object.keys(data).forEach(k=>delete data[k]);persist();toast('Bibliothèque effacée');location.hash='livres'};
+  $('wipeyes').onclick=()=>{if(isTout()){toast('Choisissez d\'abord une seule bibliothèque, en haut de la liste');return}if(lib.synchro&&lib.synchro.lib===lib.actif)syncStop();Object.keys(data).forEach(k=>delete data[k]);persist();toast('Bibliothèque effacée');location.hash='livres'};
 }
 let exportingBackup=false;
 function saveFile(name,mime,content){
@@ -749,7 +765,7 @@ function importBackup(){
       const act=lib.bibliotheques.find(b=>sameName(b.nom,(src.find(x=>x.id===o.actif)||src[0]).nom));
       if(fresh&&act)lib.actif=act.id;
       if(!lib.bibliotheques.some(b=>b.id===lib.actif))lib.actif=lib.bibliotheques[0].id;
-      data=activeLib().livres;
+      data=curData();
     }else{
       if(isDict(o)&&isDict(o.livres))o=o.livres;
       if(!isDict(o)){toast('Ce fichier n\'est pas une sauvegarde de bibliothèque');return}
@@ -812,11 +828,11 @@ function syncApply(pc,mod,manual){
   {const now=Date.now();for(const id in view){const f=fixEnt(view[id]);if(f&&!s.pending.some(c=>c.op==='set'&&c.id===id&&Object.keys(f).every(k=>c.fields&&c.fields[k]===f[k])))s.pending.push({cid:newCid(),at:now,op:'set',id,fields:f})}}
   s.pending.forEach(c=>{if(c.op==='add')view[c.id]=Object.assign({},c.fields);else if(c.op==='delete')delete view[c.id];else if(view[c.id])view[c.id]=Object.assign({},view[c.id],c.fields)});
   const changed=JSON.stringify(view)!==JSON.stringify(L.livres);
-  L.livres=view;if(lib.actif===L.id)data=view;
+  L.livres=view;if(lib.actif===L.id&&!isTout())data=view;
   syncSnap=snapOf(view);Object.assign(s,{last:Date.now(),error:0,modified:mod||s.modified||0});
   store.save();
   if(s.pending.length!==n0||(s.pushErr&&s.pending.length))syncPush();
-  if(changed&&lib.actif===L.id){load();if(['livres','rayons','auteurs','stats'].includes(current))show(current);else if(current==='fiche')route()}
+  if(changed&&(lib.actif===L.id||isTout())){load();if(['livres','rayons','auteurs','stats'].includes(current))show(current);else if(current==='fiche')route()}
   if(manual)toast('Synchronisé avec l\'ordinateur');
   syncUi();
 }
@@ -959,11 +975,15 @@ function renderDoublons(){
 
 /* ===== Plusieurs bibliothèques ===== */
 const multi=()=>lib.bibliotheques.length>1;
+/* v8.2 : choix « Toutes » = toutes les bibliothèques affichées et cherchées ensemble.
+   lib.actif reste une vraie bibliothèque (celle qui reçoit les ajouts) ; le choix est gardé dans pref « tout ». */
 function libSelHtml(){if(!multi())return '';
-  return `<select class="fldin libsel" id="libsel" aria-label="Bibliothèque" translate="no">${lib.bibliotheques.map(b=>`<option value="${esc(b.id)}" ${b.id===lib.actif?'selected':''}>${esc(b.nom)} (${nLive(b.livres)})</option>`).join('')}</select>`}
+  const T=isTout();let nt=0;lib.bibliotheques.forEach(b=>nt+=nLive(b.livres));
+  return `<select class="fldin libsel" id="libsel" aria-label="Bibliothèque" translate="no"><option value="*" ${T?'selected':''}>${esc((window.T||(x=>x))('Toutes les bibliothèques'))} (${nt})</option>${lib.bibliotheques.map(b=>`<option value="${esc(b.id)}" ${!T&&b.id===lib.actif?'selected':''}>${esc(b.nom)} (${nLive(b.livres)})</option>`).join('')}</select>`}
 function bindLibSel(){const s=$('libsel');if(s)s.onchange=()=>switchLib(s.value)}
-function switchLib(id,stay){if(!lib.bibliotheques.some(b=>b.id===id))return;
-  lib.actif=id;data=activeLib().livres;store.save();load();
+function switchLib(id,stay){if(id==='*'){pref.set('tout',true);data=curData();load();if(stay&&current==='reglages')renderReglages();else goList({});return}
+  if(!lib.bibliotheques.some(b=>b.id===id))return;
+  pref.set('tout',false);lib.actif=id;data=activeLib().livres;store.save();load();
   if(stay&&current==='reglages')renderReglages();else goList({});
   if(!covRun.on)setTimeout(()=>runCovers(false),1500)}
 const newLibId=()=>'b'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
@@ -988,12 +1008,12 @@ function bindLibs(){
   ok.onclick=go;inp.onkeydown=e=>{if(e.key==='Enter')go()};
   const d=$('lib-del');if(d){d.onclick=()=>{f.hidden=true;$('lib-delq').hidden=false};
     $('lib-delno').onclick=()=>{$('lib-delq').hidden=true};
-    $('lib-delyes').onclick=()=>{const id=lib.actif;if(lib.synchro&&lib.synchro.lib===id)syncStop();lib.bibliotheques=lib.bibliotheques.filter(b=>b.id!==id);lib.actif=lib.bibliotheques[0].id;data=activeLib().livres;store.save();load();toast('Bibliothèque supprimée');renderReglages()}}
+    $('lib-delyes').onclick=()=>{const id=lib.actif;if(lib.synchro&&lib.synchro.lib===id)syncStop();lib.bibliotheques=lib.bibliotheques.filter(b=>b.id!==id);lib.actif=lib.bibliotheques[0].id;data=curData();store.save();load();toast('Bibliothèque supprimée');renderReglages()}}
 }
 function backupAll(){return multi()&&pref.get('savewhat','toutes')==='toutes'}
 function fileSlug(n){return norm(n).replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,30)||'bibliotheque'}
 function backupName(ext){return 'Ma-Bibliotheque-'+(multi()?(backupAll()?'toutes-':fileSlug(activeLib().nom)+'-'):'')+today()+'.'+ext}
-function backupText(){return JSON.stringify(backupAll()?lib:{format:'ma-bibliotheque-1',nom:activeLib().nom,livres:data},null,1)}
+function backupText(){return JSON.stringify(backupAll()||isTout()?lib:{format:'ma-bibliotheque-1',nom:activeLib().nom,livres:data},null,1)}
 function mergeBooks(dst,src){let n=0,skip=0;const have=Object.values(dst).map(v=>[norm(v.titre).trim(),authorKey(v.auteur)]);
   Object.keys(src).forEach(id=>{const v=src[id];if(!isDict(v)||!String(v.titre||'').trim())return;
     const b={};FIELDS.forEach(f=>{if(v[f]!=null&&String(v[f]).trim())b[f]=String(v[f]).trim()});
@@ -1230,7 +1250,7 @@ const FORM=[['type','Type','typesel'],['titre','Titre','text',1],['auteur','Aute
 const FK=FORM.filter(f=>f[0][0]!=='#');
 /* Couverture choisie à la main : image collée ou prise dans la galerie, réduite et gardée dans la fiche */
 /* v7.9 : numéro de version affiché au lancement (téléphone : versionName ; PC : « 79 (ordinateur) » ; web : WEB_VER) */
-const WEB_VER='8.1';
+const WEB_VER='8.2';
 function appVer(){try{if(NATIVE&&window.Appli&&Appli.version){const v=Appli.version();if(v&&v!=='test')return String(v)}}catch(e){}return NATIVE?WEB_VER:'web '+(window.WEB_VERSION||WEB_VER)}
 let coverImg=null;
 /* v7.7 : dernière photo de couverture prise, gardée sur le téléphone pour pouvoir la remettre */
@@ -1436,6 +1456,7 @@ function renderForm(b){
     <datalist id="lieux">${LIEUX.map(s=>`<option value="${esc(s)}">`).join('')}</datalist>
     <datalist id="zones">${['2','1','0 (toutes zones)','B','A'].map(s=>`<option value="${s}">`).join('')}</datalist>
     <datalist id="plats">${['Windows','Mac','Windows et Mac','Linux','PlayStation','Nintendo'].map(s=>`<option value="${s}">`).join('')}</datalist>
+    ${add&&isTout()?`<p class="note libnote">${esc((window.T||(x=>x))('Sera ajouté dans la bibliothèque'))} « ${esc(activeLib().nom)} »</p>`:''}
     <div class="formbar formtop"><button type="button" class="ghostbtn" id="cancel-top">Annuler</button><button type="submit" class="primary" id="submit-top">${add?'Ajouter':'Enregistrer'}</button></div>
     ${cov?`<div class="found"><img src="${esc(cov)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()"><p class="note" style="margin:0">${add&&pre.isbn?(isEanType(ty)?'Fiche trouvée sur Internet pour le code-barres ':'Fiche trouvée sur Internet pour l\'ISBN ')+esc(pre.isbn)+'. Vérifiez, complétez le lieu et l\'étagère, puis touchez Ajouter.':''}</p></div>`:''}
     ${add&&pre._diag?`<p class="note diag">Recherche du code-barres ${esc(pre.isbn||'')} : ${esc(pre._diag)}. Tapez le titre puis utilisez « Chercher sur Amazon » plus bas pour la couverture.</p>`:''}
