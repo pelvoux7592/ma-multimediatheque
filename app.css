@@ -421,3 +421,8 @@ button:disabled{opacity:.6}
 .delbottom{color:#b3452b;font-size:14px}
 .morebtn{display:block;margin:10px 0 6px;padding:10px 0;border:none;background:none;color:var(--accent);font:inherit;font-weight:500;font-size:15px;cursor:pointer;text-align:left}
 #toast{font-size:13px;padding:7px 14px}
+
+/* v8.1 : Lieu et Type en accès rapide */
+.quick{display:flex;gap:8px;margin-top:8px}
+.quick .chip{flex:1;min-width:0;font-size:14px;padding:8px 28px 8px 12px;text-overflow:ellipsis}
+.quick .chip.on{background-color:var(--accent-soft);border-color:var(--accent);color:var(--accent);font-weight:600}

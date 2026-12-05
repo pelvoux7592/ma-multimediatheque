@@ -189,18 +189,17 @@ function toolbarLivres(){
   if(st.retard)act.push(['retard','<b>Prêts en retard</b>']);
   if(st.sanscouv)act.push(['sanscouv','<b>Sans couverture</b>']);
   const tyc={};books.forEach(b=>{tyc[b.type]=(tyc[b.type]||0)+1});const tys=TYK.filter(t=>tyc[t]);
-  let nf=0;if(st.lieu)nf++;if(st.type)nf++;if(st.statut)nf++;if(st.envie)nf++;if(st.pret)nf++;if(st.genre)nf++;if(st.tag)nf++;if(st.rayon!==null)nf++;if(SEL)nf++;
+  let nf=0;if(st.statut)nf++;if(st.envie)nf++;if(st.pret)nf++;if(st.genre)nf++;if(st.tag)nf++;if(st.rayon!==null)nf++;if(SEL)nf++;
   $('toolbar').innerHTML=libSelHtml()+`
   <div class="srow"><div class="search"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
     <input id="q" type="search" inputmode="search" enterkeyhint="search" autocomplete="off" placeholder="Titre, auteur, éditeur, ISBN…" value="${esc(st.q)}" aria-label="Rechercher">
     <button class="clear" id="qclear" aria-label="Effacer" ${st.q?'':'hidden'}>×</button></div>
   <button class="fbtn" id="fbtn" aria-expanded="${filtOpen}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M7 12h10M10 18h4"/></svg><span>Filtres</span>${nf?`<b>${nf}</b>`:''}</button></div>
+  ${LIEUX.length>1||tys.length>1||st.type?`<div class="quick">${LIEUX.length>1?`<select class="chip${st.lieu?' on':''}" id="qlieu" aria-label="Lieu"><option value="">Tous les lieux</option>${LIEUX.map(l=>`<option value="${esc(l)}" ${st.lieu===l?'selected':''}>${esc(l)}</option>`).join('')}</select>`:''}${tys.length>1||st.type?`<select class="chip${st.type?' on':''}" id="qtype" aria-label="Type"><option value="">Tous les types</option>${tys.map(t=>`<option value="${t}" ${st.type===t?'selected':''}>${TYPES[t].p} · ${tyc[t]}</option>`).join('')}</select>`:''}</div>`:''}
   ${act.length?`<div class="row" id="actrow">${act.map(([k,l])=>`<button class="chip active-filter" data-off="${k}" aria-label="Retirer le filtre">${l} ✕</button>`).join('')}</div>`:''}
   <div class="fpanel" id="fpanel" ${filtOpen?'':'hidden'}>
-  ${tys.length>1||st.type?`<div class="row typerow" id="typerow"><button class="chip" data-ty="" aria-pressed="${!st.type}">Tout · ${books.length}</button>${tys.map(t=>`<button class="chip" data-ty="${t}" aria-pressed="${st.type===t}"><span aria-hidden="true">${TYPES[t].ic}</span> ${TYPES[t].p} · ${tyc[t]}</button>`).join('')}</div>`:''}
   <div class="row" id="chips">
     <button class="chip" id="selchip" aria-pressed="${!!SEL}">☑ <span>Sélectionner</span></button>
-    ${LIEUX.length>1?`<button class="chip" data-lieu="" aria-pressed="${!st.lieu}">Tous les lieux</button>${LIEUX.map(l=>`<button class="chip" data-lieu="${esc(l)}" aria-pressed="${st.lieu===l}">${esc(l)}</button>`).join('')}`:''}
   </div>
   <div class="row" id="row2">
     <select class="chip" id="statut" aria-label="Lecture"><option value="">Lecture : tous</option>${[['a-lire','À lire'],['en-cours','En cours'],['lu','Lus'],['non-lu','Pas encore lus']].map(([v,l])=>`<option value="${v}" ${st.statut===v?'selected':''}>${l}</option>`).join('')}</select>
@@ -219,7 +218,9 @@ function toolbarLivres(){
   q.addEventListener('input',()=>{st.q=q.value;st.limit=150;$('qclear').hidden=!q.value;renderList()});
   $('qclear').onclick=()=>{st.q='';q.value='';$('qclear').hidden=true;renderList();q.focus()};
   $('fbtn').onclick=()=>{filtOpen=!filtOpen;$('fpanel').hidden=!filtOpen;$('fbtn').setAttribute('aria-expanded',String(filtOpen))};
-  const fc=$('fclear');if(fc)fc.onclick=()=>{Object.assign(st,{type:'',lieu:'',genre:'',rayon:null,rlieu:null,pret:false,statut:'',tag:'',envie:false,limit:150});SEL=null;toolbarLivres();renderList()};
+  const fc=$('fclear');if(fc)fc.onclick=()=>{Object.assign(st,{genre:'',rayon:null,rlieu:null,pret:false,statut:'',tag:'',envie:false,limit:150});SEL=null;toolbarLivres();renderList()};
+  const ql=$('qlieu');if(ql)ql.onchange=e=>{st.lieu=e.target.value;if(st.lieu&&st.rayon!==null&&(st.rlieu!==null?st.rlieu!==st.lieu:!shelvesOf(st.lieu).includes(st.rayon))){st.rayon=null;st.rlieu=null}st.limit=150;toolbarLivres();renderList()};
+  const qt=$('qtype');if(qt)qt.onchange=e=>{st.type=e.target.value;if(st.type)pref.set('addtype',st.type);st.genre='';st.limit=150;toolbarLivres();renderList()};
   const ar=$('actrow');
   $('chips').onclick=ar?ar.onclick=e=>chipsClick(e):e=>chipsClick(e);
   function chipsClick(e){const c=e.target.closest('button.chip');if(!c||c.id==='selchip')return;
@@ -1229,7 +1230,7 @@ const FORM=[['type','Type','typesel'],['titre','Titre','text',1],['auteur','Aute
 const FK=FORM.filter(f=>f[0][0]!=='#');
 /* Couverture choisie à la main : image collée ou prise dans la galerie, réduite et gardée dans la fiche */
 /* v7.9 : numéro de version affiché au lancement (téléphone : versionName ; PC : « 79 (ordinateur) » ; web : WEB_VER) */
-const WEB_VER='8.0';
+const WEB_VER='8.1';
 function appVer(){try{if(NATIVE&&window.Appli&&Appli.version){const v=Appli.version();if(v&&v!=='test')return String(v)}}catch(e){}return NATIVE?WEB_VER:'web '+(window.WEB_VERSION||WEB_VER)}
 let coverImg=null;
 /* v7.7 : dernière photo de couverture prise, gardée sur le téléphone pour pouvoir la remettre */

@@ -1,5 +1,5 @@
 /* Ma Bibliothèque : fonctionnement hors ligne. Les livres ne passent jamais ici (ils restent dans IndexedDB). */
-const VERSION='mb-8.0';
+const VERSION='mb-8.1';
 const CORE=['./','index.html','app.css','app.js','i18n.js','i18n-data.js','zxing.min.js','manifest.json',
   'icons/icon-192.png','icons/apple-touch-icon.png','manuel/',
   'fonts/inter-latin-400-normal.woff2','fonts/inter-latin-500-normal.woff2','fonts/inter-latin-600-normal.woff2',
