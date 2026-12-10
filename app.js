@@ -44,7 +44,9 @@ function normLib(o){
   if(o&&Array.isArray(o.bibliotheques)){
     const L={format:'ma-bibliotheque-2',actif:String(o.actif||''),bibliotheques:o.bibliotheques.filter(isDict).map((x,i)=>({id:String(x.id||'b'+i),nom:String(x.nom||'').trim()||defName(),livres:isDict(x.livres)?x.livres:{}}))};
     if(!L.bibliotheques.length)L.bibliotheques.push({id:'b0',nom:defName(),livres:{}});
-    if(!L.bibliotheques.some(b=>b.id===L.actif))L.actif=L.bibliotheques[0].id;return L}
+    if(!L.bibliotheques.some(b=>b.id===L.actif))L.actif=L.bibliotheques[0].id;
+    if(isDict(o.synchro)&&L.bibliotheques.some(b=>b.id===o.synchro.lib)){L.synchro=o.synchro;if(!Array.isArray(L.synchro.pending))L.synchro.pending=[]}
+    return L}
   const one=isDict(o)?(isDict(o.livres)?o.livres:o):{};
   return {format:'ma-bibliotheque-2',actif:'b0',bibliotheques:[{id:'b0',nom:(isDict(o)&&typeof o.nom==='string'&&o.nom.trim())||defName(),livres:one}]};
 }
@@ -808,7 +810,17 @@ const SYNC_OK=NATIVE&&typeof Appli.syncRead==='function';
 const PCF=FIELDS.concat(['prix','luCP','corbeille']);
 function syncInfo(){try{return SYNC_OK?JSON.parse(Appli.syncInfo()||'{}'):{}}catch(e){return {}}}
 function syncLib(){const s=lib.synchro;return s&&lib.bibliotheques.find(b=>b.id===s.lib)||null}
-let syncSnap=null,syncBusy=false,pushT=null;
+let syncSnap=null,syncBusy=false,pushT=null,autSnap={};
+const otherLibs=()=>{const L=syncLib();return lib.bibliotheques.filter(b=>b!==L)};
+function autSnapInit(){autSnap={};const s=lib.synchro;if(!s||!s.libs)return;otherLibs().forEach(b=>{if(s.libs[b.id])autSnap[b.id]=snapOf(b.livres)})}
+function diffOps(cur,snap){const ops=[];
+  for(const id in cur){const v=cur[id],o=snap.get(id);
+    if(o===undefined){ops.push({op:'add',id,fields:pcFields(v)});continue}
+    if(JSON.stringify(v)===o)continue;
+    const old=JSON.parse(o),f={};PCF.forEach(k=>{const a=String(v[k]==null?'':v[k]),b=String(old[k]==null?'':old[k]);if(a!==b)f[k]=a});
+    if(Object.keys(f).length)ops.push({op:'set',id,fields:f})}
+  for(const id of snap.keys())if(!(id in cur))ops.push({op:'delete',id});
+  return ops}
 const snapOf=l=>{const m=new Map();for(const id in l)m.set(id,JSON.stringify(l[id]));return m};
 const pcFields=v=>{const f={};PCF.forEach(k=>{if(v[k]!=null&&String(v[k]).trim()!=='')f[k]=String(v[k])});return f};
 const newCid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -822,12 +834,14 @@ function syncRecord(){
     if(Object.keys(f).length)ops.push({op:'set',id,fields:f})}
   for(const id of syncSnap.keys())if(!(id in cur))ops.push({op:'delete',id});
   syncSnap=snapOf(cur);
+  otherLibs().forEach(b=>{const sn=autSnap[b.id];if(!sn)return;diffOps(b.livres,sn).forEach(o=>{o.lib=b.nom;ops.push(o)});autSnap[b.id]=snapOf(b.livres)});
   if(!ops.length)return;
   const now=Date.now();ops.forEach(o=>{o.cid=newCid();o.at=now});
   lib.synchro.pending.push(...ops);syncPush();
 }
 function syncPush(){clearTimeout(pushT);pushT=setTimeout(()=>{const s=lib.synchro;if(!s||!SYNC_OK)return;
-  const txt=JSON.stringify({persistant:true,application:'Ma Bibliothèque (Android)',at:new Date().toISOString(),changes:s.pending.map(({cid,op,id,fields})=>fields?{cid,op,id,fields}:{cid,op,id})});
+  const txt=JSON.stringify({persistant:true,application:'Ma Bibliothèque (Android)',at:new Date().toISOString(),changes:s.pending.filter(c=>!c.lib).map(({cid,op,id,fields})=>fields?{cid,op,id,fields}:{cid,op,id}),
+    autres:(()=>{const g=new Map();s.pending.filter(c=>c.lib).forEach(({cid,op,id,fields,lib:n})=>{if(!g.has(n))g.set(n,[]);g.get(n).push(fields?{cid,op,id,fields}:{cid,op,id})});return [...g].map(([nom,changes])=>({nom,changes}))})()});
   const cb='__sw'+Date.now();window[cb]=r=>{delete window[cb];if(!lib.synchro)return;lib.synchro.pushErr=r!=='ok';store.save();syncUi()};
   Appli.syncWrite(txt,cb)},1200)}
 function reflected(c,pc){const b=pc[c.id];
@@ -836,22 +850,41 @@ function reflected(c,pc){const b=pc[c.id];
   if(!b)return true;
   return Object.keys(c.fields||{}).every(k=>String(b[k]==null?'':b[k])===String(c.fields[k]==null?'':c.fields[k]))}
 const isPcFile=pc=>isDict(pc)&&!isDict(pc.livres)&&!Array.isArray(pc.bibliotheques)&&Object.values(pc).every(v=>isDict(v));
+const AUTK='~autres';
 function syncApply(pc,mod,manual){
   syncRecord();
   const s=lib.synchro,L=syncLib();if(!L)return;
+  /* autres bibliothèques de l'ordinateur (programme v87 ou plus) */
+  let AUT=null;if(AUTK in pc){const a=pc[AUTK];AUT=a&&Array.isArray(a.bibliotheques)?a.bibliotheques.filter(x=>isDict(x)&&String(x.nom||'').trim()&&isDict(x.livres)):null;pc=Object.assign({},pc);delete pc[AUTK]}
+  const pcOf=n=>AUT&&AUT.find(x=>sameName(x.nom,n));
   const n0=s.pending.length;
   /* un changement reste en attente tant que l'ordinateur ne l'a pas pris en compte (abandon seulement après 3 jours sans effet) */
-  s.pending=s.pending.filter(c=>!reflected(c,pc)&&!(mod&&mod>c.at+2592e5));
+  s.pending=s.pending.filter(c=>{if(!c.lib)return !reflected(c,pc)&&!(mod&&mod>c.at+2592e5);if(!AUT)return true;const p=pcOf(c.lib);return !(p&&reflected(c,p.livres))&&!(mod&&mod>c.at+2592e5)});
+  let autChanged=false;
+  if(AUT){s.libs=s.libs||{};const now=Date.now();
+    AUT.forEach(p=>{if(!otherLibs().some(b=>sameName(b.nom,p.nom))){const b={id:newLibId(),nom:String(p.nom).trim(),livres:{}};lib.bibliotheques.push(b);s.libs[b.id]=true;autChanged=true}});
+    otherLibs().forEach(b=>{const p=pcOf(b.nom),pl=p?p.livres:{};
+      if(!s.libs[b.id]){/* première fois : les livres du téléphone absents de l'ordinateur lui sont envoyés */
+        const list=Object.values(pl);
+        for(const id in b.livres){const v=b.livres[id];if(!isDict(v)||!String(v.titre||'').trim())continue;const q=pl[id];
+          if(!q){if(!list.some(x=>similar(x,v)))s.pending.push({cid:newCid(),at:now,op:'add',id,lib:b.nom,fields:pcFields(v)});continue}
+          const f={};PCF.forEach(k=>{if(!String(q[k]==null?'':q[k]).trim()&&v[k]!=null&&String(v[k]).trim())f[k]=String(v[k])});
+          if(Object.keys(f).length)s.pending.push({cid:newCid(),at:now,op:'set',id,lib:b.nom,fields:f})}
+        s.libs[b.id]=true}
+      const vw={};for(const id in pl)vw[id]=pl[id];
+      s.pending.filter(c=>c.lib&&sameName(c.lib,b.nom)).forEach(c=>{if(c.op==='add')vw[c.id]=Object.assign({},c.fields);else if(c.op==='delete')delete vw[c.id];else if(vw[c.id])vw[c.id]=Object.assign({},vw[c.id],c.fields)});
+      if(JSON.stringify(vw)!==JSON.stringify(b.livres)){b.livres=vw;autChanged=true;if(lib.actif===b.id&&!isTout())data=vw}
+      autSnap[b.id]=snapOf(vw)})}
   const view={};for(const id in pc)view[id]=pc[id];
   /* codes HTML dans les textes de l'ordinateur : corrigés ici et renvoyés à l'ordinateur */
   {const now=Date.now();for(const id in view){const f=fixEnt(view[id]);if(f&&!s.pending.some(c=>c.op==='set'&&c.id===id&&Object.keys(f).every(k=>c.fields&&c.fields[k]===f[k])))s.pending.push({cid:newCid(),at:now,op:'set',id,fields:f})}}
-  s.pending.forEach(c=>{if(c.op==='add')view[c.id]=Object.assign({},c.fields);else if(c.op==='delete')delete view[c.id];else if(view[c.id])view[c.id]=Object.assign({},view[c.id],c.fields)});
-  const changed=JSON.stringify(view)!==JSON.stringify(L.livres);
+  s.pending.forEach(c=>{if(c.lib)return;if(c.op==='add')view[c.id]=Object.assign({},c.fields);else if(c.op==='delete')delete view[c.id];else if(view[c.id])view[c.id]=Object.assign({},view[c.id],c.fields)});
+  const changed=JSON.stringify(view)!==JSON.stringify(L.livres)||autChanged;
   L.livres=view;if(lib.actif===L.id&&!isTout())data=view;
   syncSnap=snapOf(view);Object.assign(s,{last:Date.now(),error:0,modified:mod||s.modified||0});
   store.save();
   if(s.pending.length!==n0||(s.pushErr&&s.pending.length))syncPush();
-  if(changed&&(lib.actif===L.id||isTout())){load();if(['livres','rayons','auteurs','stats'].includes(current))show(current);else if(current==='fiche')route()}
+  if(changed&&(lib.actif===L.id||isTout()||autChanged)){load();if(['livres','rayons','auteurs','stats'].includes(current))show(current);else if(current==='fiche')route()}
   if(manual)toast('Synchronisé avec l\'ordinateur');
   syncUi();
 }
@@ -877,7 +910,7 @@ function syncPull(manual){
     syncApply(pc,o.modified||0,manual)};
   syncReadText(cb);
 }
-function syncStop(){if(SYNC_OK)Appli.syncStop();delete lib.synchro;syncSnap=null;store.save()}
+function syncStop(){if(SYNC_OK)Appli.syncStop();delete lib.synchro;syncSnap=null;autSnap={};store.save()}
 /* Relier : 1) choisir Bibliotheque-donnees.json dans Google Drive, 2) créer modif-telephone-apk.json à côté */
 function syncLink(step,cloud){
   const box=$('syncsteps');if(!box)return;
@@ -1270,7 +1303,7 @@ const FORM=[['type','Type','typesel'],['titre','Titre','text',1],['auteur','Aute
 const FK=FORM.filter(f=>f[0][0]!=='#');
 /* Couverture choisie à la main : image collée ou prise dans la galerie, réduite et gardée dans la fiche */
 /* v7.9 : numéro de version affiché au lancement (téléphone : versionName ; PC : « 79 (ordinateur) » ; web : WEB_VER) */
-const WEB_VER='8.5';
+const WEB_VER='8.6';
 function appVer(){try{if(NATIVE&&window.Appli&&Appli.version){const v=Appli.version();if(v&&v!=='test')return String(v)}}catch(e){}return NATIVE?WEB_VER:'web '+(window.WEB_VERSION||WEB_VER)}
 let coverImg=null;
 /* v7.7 : dernière photo de couverture prise, gardée sur le téléphone pour pouvoir la remettre */
@@ -2212,6 +2245,6 @@ route();
 showIntro(false);
 (function verToast(){let el=$('toast');if(!el){el=document.createElement('div');el.id='toast';el.setAttribute('role','status');document.body.appendChild(el)}
   el.innerHTML=`<span>Version installée</span> : <b translate="no">${esc(appVer())}</b>`;el.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>el.hidden=true,5000)})();
-if(syncLib())syncSnap=snapOf(syncLib().livres);setTimeout(()=>syncPull(false),1200);setInterval(()=>{if(!document.hidden)syncPull(false)},120000);window.repriseAndroid=()=>syncPull(false);
+if(syncLib()){syncSnap=snapOf(syncLib().livres);autSnapInit()}setTimeout(()=>syncPull(false),1200);setInterval(()=>{if(!document.hidden)syncPull(false)},120000);window.repriseAndroid=()=>syncPull(false);
 setTimeout(()=>{try{purgeTrash()}catch(e){}},2500);setTimeout(()=>runCovers(false),4000);window.addEventListener('online',()=>runCovers(false));
 })();
