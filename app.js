@@ -95,7 +95,7 @@ let HASTYPES=false;
 const stars=n=>{n=+n||0;return n?'★'.repeat(n)+'☆'.repeat(5-n):''};
 const splitTags=t=>String(t||'').split(/[,;]/).map(x=>x.trim()).filter(Boolean);
 const GCOL={'Roman':'--g-roman','Policier':'--g-policier','Bande dessinée':'--g-bd','Jeunesse':'--g-jeunesse','Histoire':'--g-histoire','Essai':'--g-essai','Philosophie et religion':'--g-philo','Arts, photos et musique':'--g-arts','Tourisme et montagne':'--g-tourisme','Scolaire':'--g-scolaire','Divers':'--g-divers'};
-const gvar=g=>'var('+(GCOL[g]||'--g-divers')+')';
+const gvar=g=>{let c=GCOL[g];if(!c){try{const r=gpref().ren;for(const k in r)if(r[k]===g&&GCOL[k]){c=GCOL[k];break}}catch(e){}}return 'var('+(c||'--g-divers')+')'};
 const norm=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmtDate=d=>{if(!d)return'';const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(d);return m?`${m[3]}/${m[2]}/${m[1]}`:d};
@@ -380,7 +380,7 @@ function renderList(){
 let legendOpen=false;
 function legend(){
   return `<details class="legend" ${legendOpen?'open':''}><summary>Légende des couleurs</summary>
-  <div class="lg-grid">${Object.keys(GCOL).map(g=>`<span class="lg"><i style="--g:${gvar(g)}"></i>${esc(g)}</span>`).join('')}</div>
+  <div class="lg-grid">${Object.keys(GCOL).map(g=>`<span class="lg"><i style="--g:${gvar(g)}"></i>${esc(gpref().ren[g]||g)}</span>`).join('')}</div>
   <div class="lg-tags"><span class="lg"><span class="shelf">A03</span>étagère</span><span class="lg"><span class="tag">prêté</span>livre prêté</span><span class="lg"><span class="tag wish">envie</span>dans la liste d'envies (pas encore acheté)</span><span class="lg"><span class="st st-lu">Lu</span><span class="stars">★★★★☆</span>lecture et note</span></div>
   <p class="note" style="margin:0">Le trait à gauche de chaque livre donne son genre.</p></details>`;
 }
@@ -610,7 +610,7 @@ function bindPlaces(){const box=$('placesbox');if(!box)return;const redraw=()=>{
 }
 /* Réglages rangés : quatre paragraphes, et dans chacun des rubriques repliables (on retrouve ouvertes celles qu'on a ouvertes) */
 document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('[data-open]');if(a){const o=new Set(pref.get('rgopen',[]));o.add(a.dataset.open);pref.set('rgopen',[...o])}},true);
-const RGROUPS=[['Ma bibliothèque',['Bibliothèques','Lieux et étagères','Couvertures','Doublons','Corbeille']],
+const RGROUPS=[['Ma bibliothèque',['Bibliothèques','Lieux et étagères','Genres','Couvertures','Doublons','Corbeille']],
   ['Ordinateur et sauvegardes',['Ordinateur','Sauvegarde',"Échanger avec d'autres applications"]],
   ['Affichage',['Apparence','Langue']],['Aide et divers',['Aide','Zone dangereuse']]];
 function groupReglages(){
@@ -641,6 +641,8 @@ function renderReglages(){
    ${libsHtml()}
    <div class="section">Lieux et étagères</div>
    <div id="placesbox">${placesHtml()}</div>
+   <div class="section">Genres</div>
+   <div id="genresbox">${genresHtml()}</div>
    <div class="section">Apparence</div>
    <div class="seg" role="group" aria-label="Thème">${[['auto','Comme le téléphone'],['light','Clair'],['dark','Sombre']].map(([v,l])=>`<button type="button" data-theme="${v}" aria-pressed="${th===v}">${l}</button>`).join('')}</div>
    <div class="section">Langue</div>
@@ -685,7 +687,7 @@ function renderReglages(){
   </div>`;
   groupReglages();
   $('v-reglages').querySelectorAll('[data-theme]').forEach(x=>x.onclick=()=>{pref.set('theme',x.dataset.theme);applyTheme();renderReglages()});
-  bindAutoBox();bindLibs();bindSyncBox();bindPlaces();
+  bindAutoBox();bindLibs();bindSyncBox();bindPlaces();bindGenres();
   $('v-reglages').querySelectorAll('[data-save]').forEach(x=>x.onclick=()=>{pref.set('savewhat',x.dataset.save);renderReglages()});
   $('langsel').onchange=e=>{pref.set('lang',e.target.value);location.reload()};
   $('share-json').onclick=shareJson;
@@ -1303,7 +1305,7 @@ const FORM=[['type','Type','typesel'],['titre','Titre','text',1],['auteur','Aute
 const FK=FORM.filter(f=>f[0][0]!=='#');
 /* Couverture choisie à la main : image collée ou prise dans la galerie, réduite et gardée dans la fiche */
 /* v7.9 : numéro de version affiché au lancement (téléphone : versionName ; PC : « 79 (ordinateur) » ; web : WEB_VER) */
-const WEB_VER='8.6';
+const WEB_VER='8.7';
 function appVer(){try{if(NATIVE&&window.Appli&&Appli.version){const v=Appli.version();if(v&&v!=='test')return String(v)}}catch(e){}return NATIVE?WEB_VER:'web '+(window.WEB_VERSION||WEB_VER)}
 let coverImg=null;
 /* v7.7 : dernière photo de couverture prise, gardée sur le téléphone pour pouvoir la remettre */
@@ -1372,7 +1374,33 @@ let draft=null,draftScan=false,goCover=false; /* livre pré-rempli venant du sca
 /* type proposé pour un nouvel élément : celui choisi en haut de « Ajouter un élément » */
 function addType(){const t=pref.get('addtype','livre');return TYPES[t]?t:'livre'}
 const ADDT={livre:'Ajouter un livre',bd:'Ajouter une BD',dvd:'Ajouter un DVD',cd:'Ajouter un CD',cdrom:'Ajouter un CD-ROM'};
-function genreOpts(t,v){const L=TGEN[t]||Object.keys(GCOL);return `<option value="">—</option>${L.map(g=>`<option ${v===g?'selected':''}>${esc(g)}</option>`).join('')}${v&&!L.includes(v)?`<option selected>${esc(v)}</option>`:''}`}
+const GTYPES=[['livre','Livres et BD'],['dvd','DVD'],['cd','CD de musique'],['cdrom','CD-ROM']];
+const gkey=t=>TGEN[t]?t:'livre';
+function gpref(){const o=pref.get('genres',{});const g=o&&typeof o==='object'&&!Array.isArray(o)?o:{};g.add=g.add&&typeof g.add==='object'?g.add:{};g.ren=g.ren&&typeof g.ren==='object'?g.ren:{};return g}
+function allLivres(){const out=[];lib.bibliotheques.forEach(L=>{for(const id in L.livres){const v=L.livres[id];if(isDict(v)&&!v.corbeille)out.push(v)}});return out}
+function genreList(t){const k=gkey(t),g=gpref();const base=(TGEN[k]||Object.keys(GCOL)).map(x=>g.ren[x]||x);
+  const used=allLivres().filter(v=>gkey(v.type||'livre')===k&&v.genre).map(v=>String(v.genre));
+  return [...new Set([...base,...(g.add[k]||[]),...used])]}
+function genreCount(t,n){const k=gkey(t);return allLivres().filter(v=>gkey(v.type||'livre')===k&&v.genre===n).length}
+function renameGenre(t,old,nw){const k=gkey(t),g=gpref();nw=String(nw).trim();if(!nw||nw===old)return 0;
+  let n=0;lib.bibliotheques.forEach(L=>{for(const id in L.livres){const v=L.livres[id];if(isDict(v)&&gkey(v.type||'livre')===k&&v.genre===old){v.genre=nw;n++}}});
+  const base=TGEN[k]||Object.keys(GCOL);let hit=false;
+  for(const x of base){if((g.ren[x]||x)===old){if(x===nw)delete g.ren[x];else g.ren[x]=nw;hit=true}}
+  const a=g.add[k]||[];const i=a.indexOf(old);if(i>=0)a.splice(i,1);
+  if(!hit&&!genreList(k).includes(nw))a.push(nw);g.add[k]=a;pref.set('genres',g);
+  if(n)persist();return n}
+function genresHtml(){const g=gpref(),lv=allLivres();
+  return `<p class="note" style="margin:0 0 6px">Touchez ✎ pour renommer un genre : tous les livres qui l'ont sont changés, dans toutes les bibliothèques. Un genre créé ici apparaît dans la liste de la fiche.</p>
+  <ul class="places">${GTYPES.filter(([t])=>t==='livre'||lv.some(v=>gkey(v.type||'livre')===t)||(g.add[t]||[]).length).map(([t,lb])=>`<li data-gt="${t}"><div class="pl-h"><b>${lb}</b></div>
+    <div class="pl-sh">${genreList(t).map(n=>{const c=genreCount(t,n);return `<span class="chip pl-chip"><span translate="no">${esc(n)}</span>${c?` <small>${c}</small>`:''} <button type="button" class="pl-x" data-gren="${esc(n)}" aria-label="Renommer ce genre">✎</button>${!c&&(g.add[t]||[]).includes(n)?`<button type="button" class="pl-x" data-grm="${esc(n)}" aria-label="Retirer ce genre">×</button>`:''}</span>`}).join('')}<button type="button" class="chip pl-chip pl-add" data-gadd="${t}">+ Nouveau genre…</button></div></li>`).join('')}</ul>`}
+function bindGenres(){const box=$('genresbox');if(!box)return;const redraw=()=>{box.innerHTML=genresHtml();bindGenres()};
+  box.querySelectorAll('[data-gadd]').forEach(x=>x.onclick=()=>{const t=x.dataset.gadd;askInline(x,'Nouveau genre',false,v=>{if(v){const g=gpref();if(genreList(t).includes(v))toast('Ce genre existe déjà');else{(g.add[t]=g.add[t]||[]).push(v);pref.set('genres',g);toast('Genre créé')}}redraw()})});
+  box.querySelectorAll('[data-gren]').forEach(x=>x.onclick=()=>{const t=x.closest('li').dataset.gt,old=x.dataset.gren,chip=x.closest('.pl-chip');
+    askInline(chip,'Nouveau nom',false,v=>{if(v&&v!==old){const n=renameGenre(t,old,v);toast(n?`« ${old} » → « ${v} » : ${n} modifié${n>1?'s':''}`:'Genre renommé')}redraw()});
+    const i=box.querySelector('.presel-in');if(i){i.value=old;i.select()}});
+  box.querySelectorAll('[data-grm]').forEach(x=>x.onclick=()=>{const t=x.closest('li').dataset.gt,g=gpref();g.add[t]=(g.add[t]||[]).filter(n=>n!==x.dataset.grm);pref.set('genres',g);redraw()});
+}
+function genreOpts(t,v){const L=genreList(t);return `<option value="">—</option>${L.map(g=>`<option ${v===g?'selected':''}>${esc(g)}</option>`).join('')}${v&&!L.includes(v)?`<option selected>${esc(v)}</option>`:''}`}
 function statutOpts(t,v){return `<option value="">—</option>${Object.entries(stMap(t)).map(([s2,l2])=>`<option value="${s2}" ${v===s2?'selected':''}>${l2}</option>`).join('')}`}
 /* ===== Corbeille (v7.1) : un élément supprimé garde ses informations 30 jours ; champ « corbeille » = date de suppression, envoyé par la synchro ===== */
 const TRASH_DAYS=30;
