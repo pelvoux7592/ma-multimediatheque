@@ -1305,7 +1305,7 @@ const FORM=[['type','Type','typesel'],['titre','Titre','text',1],['auteur','Aute
 const FK=FORM.filter(f=>f[0][0]!=='#');
 /* Couverture choisie à la main : image collée ou prise dans la galerie, réduite et gardée dans la fiche */
 /* v7.9 : numéro de version affiché au lancement (téléphone : versionName ; PC : « 79 (ordinateur) » ; web : WEB_VER) */
-const WEB_VER='8.8';
+const WEB_VER='8.9';
 function appVer(){try{if(NATIVE&&window.Appli&&Appli.version){const v=Appli.version();if(v&&v!=='test')return String(v)}}catch(e){}return NATIVE?WEB_VER:'web '+(window.WEB_VERSION||WEB_VER)}
 let coverImg=null;
 /* v7.7 : dernière photo de couverture prise, gardée sur le téléphone pour pouvoir la remettre */
@@ -1974,7 +1974,7 @@ let scanAgain='';
 function renderScan(){
   $('vtitle').textContent='Ajouter un élément';$('vsub').textContent='';$('toolbar').innerHTML='';
   const ty=addType(),ean=isEanType(ty),bk=ty==='livre';
-  const quick=pref.get('quick',false);
+  const quick=pref.get('quick',true);
   $('v-scan').innerHTML=`<div class="form">
     <div class="fiche-head" style="margin:0;padding:0"><button class="back" id="s-back"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m15 18-6-6 6-6"/></svg>Retour</button></div>
     <div class="section" style="margin:4px 0 0">Qu'ajoutez-vous ?</div>
@@ -2100,7 +2100,8 @@ function renderScan(){
         let n=0;ids.forEach(id=>{const d=data[id];if(!d)return;let ch=false;if(l&&d.lieu!==l){d.lieu=l;ch=true}if(r&&String(d.emplacement||'')!==r){d.emplacement=r;ch=true}if(ch)n++});
         if(n)persist();toast(n?`${n} livre${n>1?'s':''} rangé${n>1?'s':''} : ${[l,r].filter(Boolean).join(' · ')}`:'Rien à changer');drawLast()}}};
   $('s-lastbtn').onclick=()=>{const box=$('s-last');box.hidden=!box.hidden;$('s-lastbtn').textContent=box.hidden?'10 derniers livres scannés':'Masquer les derniers livres scannés';drawLast();if(!box.hidden)box.scrollIntoView({behavior:'smooth',block:'start'})};
- $('s-quick').onchange=e=>pref.set('quick',e.target.checked);$('s-envie').onchange=e=>pref.set('scanenvie',e.target.checked);
+ $('s-quick').onchange=e=>{pref.set('quick',e.target.checked);pref.set('quickv89',1)};
+ if(!pref.get('quickv89',0)){pref.set('quickv89',1);if(!pref.get('quick',true)){pref.set('quick',true);const q=$('s-quick');if(q)q.checked=true}}$('s-envie').onchange=e=>pref.set('scanenvie',e.target.checked);
   const out=html=>{const o=$('s-out');if(!o)return;o.innerHTML=html;o.hidden=!html};
   async function handle(code){
     const sw=(msg,...ts)=>{out(`<p>${msg}</p><div class="formbar" style="flex-wrap:wrap;justify-content:flex-start">${ts.map(t=>`<button type="button" class="ghostbtn" data-sw="${t}">${{livre:'C\'est un livre',bd:'C\'est une BD',dvd:'C\'est un DVD',cd:'C\'est un CD',cdrom:'C\'est un CD-ROM'}[t]}</button>`).join('')}</div>`);
