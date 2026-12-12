@@ -1146,7 +1146,7 @@ const covTried=pref.get('covtry',{});
 const COVRETRY=3*864e5;
 function needCover(b,force){return !b.envie&&!safeUrl(b.couverture)&&(force||!(covTried[b.id]>Date.now()-COVRETRY))}
 const covRun={on:false,done:0,total:0,found:0};
-async function coverFor(b,D){D=D||data;const u=await findCover(b);if(u&&D[b.id]){D[b.id].couverture=u;delete covTried[b.id];if(D===data){const bb=byId.get(b.id);if(bb)bb.couverture=u;showThumb(b.id,u)}}else covTried[b.id]=Date.now();return u}
+async function coverFor(b,D){D=D||data;const u=await findCover(b);if(u&&D[b.id]&&safeUrl(D[b.id].couverture))return '';if(u&&D[b.id]){D[b.id].couverture=u;delete covTried[b.id];if(D===data){const bb=byId.get(b.id);if(bb)bb.couverture=u;showThumb(b.id,u)}}else covTried[b.id]=Date.now();return u}
 async function runCovers(force){
   if(covRun.on||navigator.onLine===false)return;
   const list=books.filter(b=>needCover(b,force)&&!covNow.has(b.id));if(!list.length)return;
@@ -1310,7 +1310,7 @@ const FORM=[['type','Type','typesel'],['titre','Titre','text',1],['auteur','Aute
 const FK=FORM.filter(f=>f[0][0]!=='#');
 /* Couverture choisie à la main : image collée ou prise dans la galerie, réduite et gardée dans la fiche */
 /* v7.9 : numéro de version affiché au lancement (téléphone : versionName ; PC : « 79 (ordinateur) » ; web : WEB_VER) */
-const WEB_VER='9.0';
+const WEB_VER='9.1';
 function appVer(){try{if(NATIVE&&window.Appli&&Appli.version){const v=Appli.version();if(v&&v!=='test')return String(v)}}catch(e){}return NATIVE?WEB_VER:'web '+(window.WEB_VERSION||WEB_VER)}
 let coverImg=null;
 /* v7.7 : dernière photo de couverture prise, gardée sur le téléphone pour pouvoir la remettre */
@@ -1330,6 +1330,10 @@ function amzSearch(b){
   const dep={dvd:'i=dvd&',cdrom:''}[typeOf(b)];
   return 'https://www.amazon.'+({en:'com',de:'de',es:'es',it:'it',nl:'nl',pt:'es',ja:'co.jp'}[window.LANG]||'fr')+'/s?'+(dep==null?'i=stripbooks&':dep)+'k='+encodeURIComponent(q);
 }
+function googleImgUrl(u){try{const x=new URL(u);const v=x.searchParams.get('imgurl');return v&&/^https:\/\//.test(v)?v:''}catch(e){return ''}}
+async function googlePageImage(u){const page=await getText(u,15000);if(!page)return '';
+  const m=/imgurl=(https[^&"'\\]+)/.exec(page)||/<meta property="og:image" content="(https:[^"]+)"/.exec(page);if(!m)return '';
+  let v=m[1];try{v=decodeURIComponent(v)}catch(e){}return /^https:\/\//.test(v)?v.replace(/&amp;/g,'&'):''}
 const isImgUrl=u=>/\.(jpe?g|png|webp|gif)(\?|$)/i.test(u)||/\/images\/I\//.test(u);
 /* Image de couverture d'une page produit Amazon (lien copié ou partagé depuis l'application Amazon). */
 async function amazonPageImage(u){
@@ -1352,6 +1356,9 @@ function bindCoverPick(cur){
     const t=(e.clipboardData&&e.clipboardData.getData('text/plain')||'').trim();
     const lk=(t.match(/https:\/\/\S+/)||[])[0];
     if(lk&&isImgUrl(lk)){inp.value=lk;coverImg=null;show(lk);z.blur();return}
+    const gi=lk&&googleImgUrl(lk);if(gi){inp.value=gi;coverImg=null;show(gi);z.blur();return}
+    if(lk&&/^https:\/\/(images\.app\.goo\.gl|share\.google|(www\.)?google\.[a-z.]+\/(imgres|search))/i.test(lk)){z.blur();toast('Recherche de l\'image sur la page Google…');
+      googlePageImage(lk).then(u=>{if(u){inp.value=u;coverImg=null;show(u);toast('Image de couverture ajoutée')}else toast('Pas d\'image trouvée : dans Google Images, ouvrez l\'image, appuyez longuement dessus puis « Copier l\'image »')});return}
     if(lk&&/^https:\/\/([a-z0-9-]+\.)*(amazon\.fr|amzn\.eu|amzn\.to|a\.co)\//i.test(lk)){z.blur();toast('Recherche de l\'image sur la page Amazon…');
       amazonPageImage(lk).then(u=>{if(u){inp.value=u;coverImg=null;show(u);toast('Image de couverture ajoutée')}else toast('Pas d\'image trouvée sur cette page : copiez plutôt l\'image elle-même')});return}
     if(lk){inp.value=lk;coverImg=null;show(lk);z.blur();return}
