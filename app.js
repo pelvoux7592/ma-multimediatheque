@@ -190,7 +190,12 @@ window.covErr=im=>{const n=+(im.dataset.retry||0);if(n>=2||!/^https:/.test(im.sr
 /* v7.0 : couverture trouvée en arrière-plan : la vignette s'affiche tout de suite, sans toucher le livre */
 function showThumb(id,u){u=safeUrl(u);if(!u)return;document.querySelectorAll('.thumb[data-tid]').forEach(t=>{if(t.dataset.tid!==id)return;const im=t.querySelector('img');if(im&&im.getAttribute('src')===u)return;t.innerHTML=thumbImg(id,u)})}
 function refreshThumbs(){document.querySelectorAll('.thumb[data-tid]').forEach(t=>{const b=byId.get(t.dataset.tid);const u=b&&safeUrl(b.couverture);if(!u)return;const im=t.querySelector('img');if(im&&im.getAttribute('src')===u)return;t.innerHTML=thumbImg(b.id,u)})}
-let covSoonT=0;function coversSoon(){clearTimeout(covSoonT);covSoonT=setTimeout(()=>{if(!covRun.on&&books.some(b=>needCover(b)))runCovers(false)},1200)}
+let covSoonT=0;const covNow=new Set();
+function coversSoon(){clearTimeout(covSoonT);covSoonT=setTimeout(()=>{
+  /* éléments ajoutés aujourd'hui sans couverture : cherchés tout de suite, sans attendre la recherche de fond */
+  const t=today(),D=data;books.filter(b=>b.dateAcq===t&&needCover(b)&&!covNow.has(b.id)).slice(0,6).forEach(b=>{covNow.add(b.id);
+    coverFor(b,D).then(u=>{if(u&&D===data){store.save();refreshThumbs()}pref.set('covtry',covTried)}).catch(()=>{}).finally(()=>covNow.delete(b.id))});
+  if(!covRun.on&&books.some(b=>needCover(b)&&!covNow.has(b.id)))runCovers(false)},800)}
 function tyIcon(b){return HASTYPES?`<span class="tyic ty-${b.type}" title="${TYPES[b.type].n}" aria-label="${TYPES[b.type].n}">${TYPES[b.type].ic}</span>`:''}
 function bookRow(b){
   const au=st.pret&&b.pretA?`Prêté à ${b.pretA}${b.datePret?' le '+fmtDate(b.datePret):''}`:[b.auteur,b.annee].filter(Boolean).join(' · ');
@@ -1144,7 +1149,7 @@ const covRun={on:false,done:0,total:0,found:0};
 async function coverFor(b,D){D=D||data;const u=await findCover(b);if(u&&D[b.id]){D[b.id].couverture=u;delete covTried[b.id];if(D===data){const bb=byId.get(b.id);if(bb)bb.couverture=u;showThumb(b.id,u)}}else covTried[b.id]=Date.now();return u}
 async function runCovers(force){
   if(covRun.on||navigator.onLine===false)return;
-  const list=books.filter(b=>needCover(b,force));if(!list.length)return;
+  const list=books.filter(b=>needCover(b,force)&&!covNow.has(b.id));if(!list.length)return;
   const D=data;Object.assign(covRun,{on:true,done:0,total:list.length,found:0,amzAsk:0,amzOk:0});covUi();
   let i=0,dirty=0;const flush=()=>{if(dirty){dirty=0;const keep=current==='fiche'||current==='form'||data!==D;store.save();if(!keep)load()}pref.set('covtry',covTried)};
   const worker=async()=>{while(i<list.length&&covRun.on&&data===D){const b=list[i++];if(navigator.onLine===false){covRun.on=false;break}
@@ -1305,7 +1310,7 @@ const FORM=[['type','Type','typesel'],['titre','Titre','text',1],['auteur','Aute
 const FK=FORM.filter(f=>f[0][0]!=='#');
 /* Couverture choisie à la main : image collée ou prise dans la galerie, réduite et gardée dans la fiche */
 /* v7.9 : numéro de version affiché au lancement (téléphone : versionName ; PC : « 79 (ordinateur) » ; web : WEB_VER) */
-const WEB_VER='8.9';
+const WEB_VER='9.0';
 function appVer(){try{if(NATIVE&&window.Appli&&Appli.version){const v=Appli.version();if(v&&v!=='test')return String(v)}}catch(e){}return NATIVE?WEB_VER:'web '+(window.WEB_VERSION||WEB_VER)}
 let coverImg=null;
 /* v7.7 : dernière photo de couverture prise, gardée sur le téléphone pour pouvoir la remettre */
@@ -1474,6 +1479,23 @@ function renderInventaire(){
     $('inv-keep').onclick=()=>finish('Inventaire terminé');
     $('inv-unshelf').onclick=()=>{miss.forEach(b=>{if(data[b.id])delete data[b.id].emplacement});persist();finish('Inventaire terminé : étagère mise à jour')}};
 }
+const scanQ=()=>{const q=pref.get('scanq',[]);return Array.isArray(q)?q:[]};
+let scanBusy=false,scanRedraw=null;
+async function scanWork(){if(scanBusy)return;scanBusy=true;
+  try{for(;;){const it=scanQ()[0];if(!it||navigator.onLine===false)break;const ean=isEanType(it.ty);
+    let info=null;try{info=await within((ean?lookupEan(it.code,it.ty):lookupIsbn(it.code)).catch(()=>null),40000)}catch(e){}
+    info=Object.assign({},info||{});info.isbn=info.isbn||it.code;if(ean)info.type=it.ty;
+    if(it.ty==='bd'){info.type='bd';if(!info.genre)info.genre='Bande dessinée';const au=String(info.auteur||'').split(/\s*,\s*/).filter(Boolean);if(au.length>1&&!info.dessinateur){info.auteur=au[0];info.dessinateur=au.slice(1).join(', ')}}
+    Object.keys(info).forEach(k=>{if(k[0]==='_'||info[k]==null||info[k]==='')delete info[k]});
+    if(it.envie)info.envie='1';else{if(it.lieu)info.lieu=it.lieu;if(it.rayon)info.emplacement=it.rayon}
+    pref.set('scanq',scanQ().filter(x=>x.code!==it.code));
+    const L=lib.bibliotheques.find(b=>b.id===it.lib)||activeLib();
+    const same=info.titre?findSame(info):null;
+    if(!info.titre||same){const f=pref.get('scanfail',[]).filter(x=>x.code!==it.code);f.unshift({code:it.code,ty:it.ty,lib:L.id,info,same:same?same.id:'',at:Date.now()});pref.set('scanfail',f.slice(0,60))}
+    else{const id=newId();L.livres[id]=Object.assign({dateAcq:today()},info);session.unshift(id);persist();noteScan(id);toast((info.envie?'Liste d\'envies : ':'Ajouté : ')+info.titre)}
+    if(scanRedraw)try{scanRedraw()}catch(e){}}}
+  finally{scanBusy=false;if(scanRedraw)try{scanRedraw()}catch(e){}}}
+setTimeout(()=>{if(scanQ().length)scanWork()},3000);window.addEventListener('online',()=>{if(scanQ().length)scanWork()});
 function noteScan(id){invNote(id);const l=pref.get('derscans',[]).filter(x=>x!==id);l.unshift(id);pref.set('derscans',l.slice(0,40))}
 /* v7.5 : petite croix pour vider une zone de saisie (formulaire, scan, recherches) ; masquée quand la zone est vide (:placeholder-shown) */
 function addClears(root){if(!root)return;root.querySelectorAll('input').forEach(inp=>{
@@ -1867,7 +1889,9 @@ async function wikidataFilm(titre,annee){
 async function lookupEan(ean,ty){
   if(ty==='cd')return lookupCd(ean);
   const out={isbn:ean,type:ty};eanDiag.length=0;
-  const [a,bn,df]=await Promise.all([amazonMedia(ean,ty).catch(()=>{eanDiag.push('Amazon : erreur');return {}}),bnfMedia(ean,ty).catch(()=>({})),ty==='dvd'?dvdfrMedia(ean).catch(()=>({})):{}]);
+  const ps=[amazonMedia(ean,ty).catch(()=>{eanDiag.push('Amazon : erreur');return {}}),bnfMedia(ean,ty).catch(()=>({})),ty==='dvd'?dvdfrMedia(ean).catch(()=>({})):Promise.resolve({})];
+  await Promise.race([Promise.all(ps),...ps.map(p=>p.then(x=>x&&x.titre?x:new Promise(()=>{})))]);
+  const [a,bn,df]=await Promise.all(ps.map(p=>within(p,4000).then(x=>x||{})));
   Object.keys(df).forEach(k=>{if(df[k])out[k]=df[k]});
   Object.keys(a).forEach(k=>{if(a[k]&&!out[k])out[k]=a[k]});Object.keys(bn).forEach(k=>{if(bn[k]&&!out[k])out[k]=bn[k]});
   /* base gratuite de codes-barres (100 recherches par jour) */
@@ -1877,7 +1901,7 @@ async function lookupEan(ean,ty){
     if(it&&it.title){out.titre=cleanMediaTitle(it.title,out);if(it.brand||it.publisher)out.editeur=it.publisher||it.brand;const im=(it.images||[]).find(x=>/^https:/.test(x));if(im&&!out.couverture)out.couverture=im}}
   /* titre seul trouvé sur le Web : on cherche ensuite ce titre sur Amazon (réalisateur, couverture…) */
   if(!out.titre){const t=await webTitle(ean);if(t){out.titre=cleanMediaTitle(t,out);try{const b=await amazonMedia(out.titre,ty);Object.keys(b).forEach(k=>{if(b[k]&&k!=='titre'&&!out[k])out[k]=b[k]})}catch(e){}}}
-  if(out.titre&&ty==='dvd'&&(!out.auteur||!out.acteurs||!out.duree)){const w=await wikidataFilm(out.titre,out.annee).catch(()=>({}));Object.keys(w).forEach(k=>{if(w[k]&&!out[k])out[k]=w[k]})}
+  if(out.titre&&ty==='dvd'&&(!out.auteur||!out.acteurs||!out.duree)){const w=await within(wikidataFilm(out.titre,out.annee).catch(()=>({})),5000)||{};Object.keys(w).forEach(k=>{if(w[k]&&!out[k])out[k]=w[k]})}
   if(!out.titre)out._diag=eanDiag.join(' · ');
   out.type=ty;if(ty==='dvd'&&!out.support)out.support='DVD';
   Object.keys(out).forEach(k=>{if(!out[k])delete out[k]});
@@ -1986,6 +2010,7 @@ function renderScan(){
     <button type="button" class="primary bigscan" id="cam-btn">Lecture automatique par la caméra</button>
     <div class="cam" id="cam" hidden><video id="cam-video" playsinline muted autoplay></video><div class="aim"></div><div class="hint">Mettez le code-barres dans le cadre : il est lu tout seul</div></div>
     <div id="s-out" class="scanout" hidden></div>
+    <div id="s-queue"></div>
     <label class="fld" for="s-isbn"><span>${ean?'Ou tapez le code-barres (les 13 chiffres sous les barres)':'Ou tapez le numéro ISBN (13 chiffres sous le code-barres, commence par 978 ou 979)'}</span>
     <div class="scanrow isbnrow"><input id="s-isbn" type="text" inputmode="numeric" enterkeyhint="go" placeholder="${ean?'':'978…'}" autocomplete="off" class="fldin bigin"><button type="button" class="primary" id="s-go">Chercher</button></div></label>
     <div class="section" style="margin:10px 0 0">${bk?'Livre sans code-barres':'Sans code-barres'}</div>
@@ -2101,6 +2126,13 @@ function renderScan(){
         if(n)persist();toast(n?`${n} livre${n>1?'s':''} rangé${n>1?'s':''} : ${[l,r].filter(Boolean).join(' · ')}`:'Rien à changer');drawLast()}}};
   $('s-lastbtn').onclick=()=>{const box=$('s-last');box.hidden=!box.hidden;$('s-lastbtn').textContent=box.hidden?'10 derniers livres scannés':'Masquer les derniers livres scannés';drawLast();if(!box.hidden)box.scrollIntoView({behavior:'smooth',block:'start'})};
  $('s-quick').onchange=e=>{pref.set('quick',e.target.checked);pref.set('quickv89',1)};
+ const drawQueue=()=>{const box=$('s-queue');if(!box)return;const q=scanQ(),f=pref.get('scanfail',[]);
+   box.innerHTML=(q.length?`<p class="note qwait">⏳ <span>Recherche en arrière-plan</span> : <b>${q.length}</b></p>`:'')+(f.length?`<div class="section"><span>À compléter</span> · ${f.length}</div><ul class="qfails">${f.map((x,i)=>{const s=x.same&&byId.get(x.same);return `<li><div><b translate="no">${esc(x.info&&x.info.titre||x.code)}</b> <span class="note">${s?'Déjà dans la bibliothèque ?':'Pas trouvé sur Internet'}</span></div><div class="formbar" style="justify-content:flex-start;margin:4px 0 0"><button type="button" class="ghostbtn" data-qfix="${i}">${s?'Vérifier et ajouter':'Compléter la fiche'}</button><button type="button" class="linkbtn" data-qdel="${i}">Retirer</button></div></li>`}).join('')}</ul>`:'');
+   box.querySelectorAll('[data-qdel]').forEach(x=>x.onclick=()=>{const f=pref.get('scanfail',[]);f.splice(+x.dataset.qdel,1);pref.set('scanfail',f);drawQueue()});
+   box.querySelectorAll('[data-qfix]').forEach(x=>x.onclick=()=>{const f=pref.get('scanfail',[]);const it=f.splice(+x.dataset.qfix,1)[0];pref.set('scanfail',f);if(!it)return;
+     if(it.lib&&it.lib!==lib.actif&&lib.bibliotheques.some(b=>b.id===it.lib)){lib.actif=it.lib;store.save();if(!isTout())data=curData();load()}
+     scanQueue=[];draft=Object.assign({isbn:it.code},it.info||{});draftScan=true;stopCamera();location.hash='ajouter'})};
+ scanRedraw=()=>{if(!$('s-queue')){scanRedraw=null;return}drawSession();drawLast();drawQueue()};drawQueue();
  if(!pref.get('quickv89',0)){pref.set('quickv89',1);if(!pref.get('quick',true)){pref.set('quick',true);const q=$('s-quick');if(q)q.checked=true}}$('s-envie').onchange=e=>pref.set('scanenvie',e.target.checked);
   const out=html=>{const o=$('s-out');if(!o)return;o.innerHTML=html;o.hidden=!html};
   async function handle(code){
@@ -2119,12 +2151,12 @@ function renderScan(){
     if(ean){const dup=books.filter(b=>b.type===ty&&b.isbn&&eanOk(b.isbn)===code);
       if(dup.length&&placeExisting(dup,code))return;
       if(dup.length){out(`<p>${dup[0].envie?'Déjà dans votre liste d\'envies :':'Déjà dans la bibliothèque :'}</p><ul class="books">${dup.slice(0,3).map(bookRow).join('')}</ul><div class="formbar"><button type="button" class="ghostbtn" id="s-force">C'est un autre exemplaire, l'ajouter quand même</button></div>`);$('s-force').onclick=()=>found(code,true);return}
-      found(code);return}
+      go(code);return}
     const dup=books.filter(b=>b.isbn&&b.isbn.replace(/[^0-9X]/gi,'')===isbn);
     if(!dup.length){const k=isbnKey(isbn);dup.push(...books.filter(b=>b.isbn&&isbnKey(b.isbn)===k))}
     if(dup.length&&placeExisting(dup,isbn))return;
     if(dup.length){out(`<p>Ce livre (ISBN <b>${isbn}</b>) est déjà ${dup[0].envie?'dans votre liste d\'envies':'dans la bibliothèque'} :</p><ul class="books">${dup.slice(0,3).map(bookRow).join('')}</ul><div class="formbar"><button type="button" class="ghostbtn" id="s-force">C'est un autre exemplaire, l'ajouter quand même</button></div>`);$('s-force').onclick=()=>found(isbn,true);return}
-    found(isbn);
+    go(isbn);
   }
   /* Livre déjà présent : même rangement → rien ; autre rangement → on le range au lieu/étagère choisis */
   function placeExisting(list,isbn){
@@ -2145,6 +2177,14 @@ function renderScan(){
     $('s-moveundo').onclick=()=>{const x=data[b.id];if(x){['lieu','emplacement'].forEach(k=>{if(old[k])x[k]=old[k];else delete x[k]});persist();drawLast()}toast('Ancien rangement remis');out('')};
     $('s-force').onclick=()=>{const x=data[b.id];if(x){['lieu','emplacement'].forEach(k=>{if(old[k])x[k]=old[k];else delete x[k]});persist();drawLast()}found(isbn,true)};
     return true}
+  /* v9.0 : Ajout rapide → le code va dans la file d'attente, la recherche se fait en arrière-plan */
+  function go(c){if(!($('s-quick')&&$('s-quick').checked))return found(c);
+    if(scanQ().some(x=>x.code===c)){toast('Ce code est déjà en attente');return}
+    const q=scanQ();q.push({code:c,ty,lib:lib.actif,lieu:prefLieu(),rayon:prefRayon(),envie:pref.get('scanenvie',false)?1:0,at:Date.now()});pref.set('scanq',q);
+    pref.set('scanfail',pref.get('scanfail',[]).filter(x=>x.code!==c));
+    if(navigator.vibrate)navigator.vibrate(50);
+    out(`<p class="isbnok">${ean?'✓ Code-barres lu :':'✓ ISBN lu :'} <b>${esc(c)}</b></p><p class="note">Recherche en arrière-plan. Scannez le suivant.</p>`);
+    drawQueue();scanWork()}
   async function found(isbn,force){
     busyIsbn=true;busyAt=Date.now();
     out(`<p class="isbnok">${ean?'✓ Code-barres lu :':'✓ ISBN lu :'} <b>${isbn}</b></p><p>${ean?'Recherche sur Internet…':'Recherche du livre sur Internet…'}</p>`);

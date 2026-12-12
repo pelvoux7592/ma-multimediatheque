@@ -434,3 +434,5 @@ button:disabled{opacity:.6}
 /* v8.4 : livres empruntés */
 .tag.borrow{border-color:var(--accent);color:var(--accent)}
 .rendalert{display:block;width:100%;text-align:left;font:inherit;cursor:pointer;border-color:#b3452b;color:#b3452b;background:color-mix(in srgb,#b3452b 8%,transparent)}
+
+.qfails{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}.qfails li{border:1px solid var(--line);border-radius:12px;padding:8px 12px;background:var(--card)}.qwait{margin:6px 0}
