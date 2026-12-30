@@ -1152,7 +1152,7 @@ async function runCovers(force){
   const list=books.filter(b=>needCover(b,force)&&!covNow.has(b.id));if(!list.length)return;
   const D=data;Object.assign(covRun,{on:true,done:0,total:list.length,found:0,amzAsk:0,amzOk:0});covUi();
   let i=0,dirty=0;const flush=()=>{if(dirty){dirty=0;const keep=current==='fiche'||current==='form'||data!==D;store.save();if(!keep)load()}pref.set('covtry',covTried)};
-  const worker=async()=>{while(i<list.length&&covRun.on&&data===D){const b=list[i++];if(navigator.onLine===false){covRun.on=false;break}
+  const worker=async()=>{while(i<list.length&&covRun.on&&data===D){while(scanBusy&&covRun.on)await new Promise(r=>setTimeout(r,1500));if(i>=list.length||!covRun.on)break;const b=list[i++];if(navigator.onLine===false){covRun.on=false;break}
     const u=await coverFor(b,D);covRun.done++;if(u){covRun.found++;dirty++}if(dirty>=20)flush();covUi()}};
   await Promise.all([worker(),worker(),worker()]);flush();if(data===D)load();covRun.on=false;covUi(true);if(data!==D||books.some(b=>needCover(b)))setTimeout(()=>runCovers(false),500);
   /* recherche lancée à la main : montrer ensuite les livres toujours sans couverture */
@@ -1310,7 +1310,7 @@ const FORM=[['type','Type','typesel'],['titre','Titre','text',1],['auteur','Aute
 const FK=FORM.filter(f=>f[0][0]!=='#');
 /* Couverture choisie à la main : image collée ou prise dans la galerie, réduite et gardée dans la fiche */
 /* v7.9 : numéro de version affiché au lancement (téléphone : versionName ; PC : « 79 (ordinateur) » ; web : WEB_VER) */
-const WEB_VER='9.2';
+const WEB_VER='9.3';
 function appVer(){try{if(NATIVE&&window.Appli&&Appli.version){const v=Appli.version();if(v&&v!=='test')return String(v)}}catch(e){}return NATIVE?WEB_VER:'web '+(window.WEB_VERSION||WEB_VER)}
 let coverImg=null;
 /* v7.7 : dernière photo de couverture prise, gardée sur le téléphone pour pouvoir la remettre */
@@ -1489,19 +1489,21 @@ function renderInventaire(){
 const scanQ=()=>{const q=pref.get('scanq',[]);return Array.isArray(q)?q:[]};
 let scanBusy=false,scanRedraw=null;
 async function scanWork(){if(scanBusy)return;scanBusy=true;
-  try{for(;;){const it=scanQ()[0];if(!it||navigator.onLine===false)break;const ean=isEanType(it.ty);
+  let wait=0;
+  try{for(;;){const now=Date.now(),it=scanQ().find(x=>!(x.after>now));if(!it){const n=scanQ().filter(x=>x.after>now).map(x=>x.after-now);if(n.length)wait=Math.min(...n)+500;break}if(navigator.onLine===false)break;const ean=isEanType(it.ty);
     let info=null;try{info=await within((ean?lookupEan(it.code,it.ty):lookupIsbn(it.code)).catch(()=>null),40000)}catch(e){}
-    info=Object.assign({},info||{});info.isbn=info.isbn||it.code;if(ean)info.type=it.ty;
+    const late=!info;info=Object.assign({},info||{});const diag=info._diag||(ean?eanDiag.concat(late?['délai de 40 s dépassé']:[]).join(' · '):'');info.isbn=info.isbn||it.code;if(ean)info.type=it.ty;
     if(it.ty==='bd'){info.type='bd';if(!info.genre)info.genre='Bande dessinée';const au=String(info.auteur||'').split(/\s*,\s*/).filter(Boolean);if(au.length>1&&!info.dessinateur){info.auteur=au[0];info.dessinateur=au.slice(1).join(', ')}}
     Object.keys(info).forEach(k=>{if(k[0]==='_'||info[k]==null||info[k]==='')delete info[k]});
     if(it.envie)info.envie='1';else{if(it.lieu)info.lieu=it.lieu;if(it.rayon)info.emplacement=it.rayon}
     pref.set('scanq',scanQ().filter(x=>x.code!==it.code));
     const L=lib.bibliotheques.find(b=>b.id===it.lib)||activeLib();
     const same=info.titre?findSame(info):null;
-    if(!info.titre||same){const f=pref.get('scanfail',[]).filter(x=>x.code!==it.code);f.unshift({code:it.code,ty:it.ty,lib:L.id,info,same:same?same.id:'',at:Date.now()});pref.set('scanfail',f.slice(0,60))}
+    if(!info.titre&&!it.retry&&navigator.onLine!==false){pref.set('scanq',scanQ().concat([Object.assign({},it,{retry:1,after:Date.now()+60000})]))}
+    else if(!info.titre||same){const f=pref.get('scanfail',[]).filter(x=>x.code!==it.code);f.unshift({code:it.code,ty:it.ty,lib:L.id,info,same:same?same.id:'',diag,at:Date.now()});pref.set('scanfail',f.slice(0,60))}
     else{const id=newId();L.livres[id]=Object.assign({dateAcq:today()},info);session.unshift(id);persist();noteScan(id);toast((info.envie?'Liste d\'envies : ':'Ajouté : ')+info.titre)}
     if(scanRedraw)try{scanRedraw()}catch(e){}}}
-  finally{scanBusy=false;if(scanRedraw)try{scanRedraw()}catch(e){}}}
+  finally{scanBusy=false;if(scanRedraw)try{scanRedraw()}catch(e){}if(wait){clearTimeout(scanWork.t);scanWork.t=setTimeout(scanWork,wait)}}}
 setTimeout(()=>{if(scanQ().length)scanWork()},3000);window.addEventListener('online',()=>{if(scanQ().length)scanWork()});
 function noteScan(id){invNote(id);const l=pref.get('derscans',[]).filter(x=>x!==id);l.unshift(id);pref.set('derscans',l.slice(0,40))}
 /* v7.5 : petite croix pour vider une zone de saisie (formulaire, scan, recherches) ; masquée quand la zone est vide (:placeholder-shown) */
@@ -2139,7 +2141,7 @@ function renderScan(){
   $('s-lastbtn').onclick=()=>{const box=$('s-last');box.hidden=!box.hidden;$('s-lastbtn').textContent=box.hidden?'10 derniers livres scannés':'Masquer les derniers livres scannés';drawLast();if(!box.hidden)box.scrollIntoView({behavior:'smooth',block:'start'})};
  $('s-quick').onchange=e=>{pref.set('quick',e.target.checked);pref.set('quickv89',1)};
  const drawQueue=()=>{const box=$('s-queue');if(!box)return;const q=scanQ(),f=pref.get('scanfail',[]);
-   box.innerHTML=(q.length?`<p class="note qwait">⏳ <span>Recherche en arrière-plan</span> : <b>${q.length}</b></p>`:'')+(f.length?`<div class="section"><span>À compléter</span> · ${f.length}</div><ul class="qfails">${f.map((x,i)=>{const s=x.same&&byId.get(x.same);return `<li><div><b translate="no">${esc(x.info&&x.info.titre||x.code)}</b> <span class="note">${s?'Déjà dans la bibliothèque ?':'Pas trouvé sur Internet'}</span></div><div class="formbar" style="justify-content:flex-start;margin:4px 0 0"><button type="button" class="ghostbtn" data-qfix="${i}">${s?'Vérifier et ajouter':'Compléter la fiche'}</button><button type="button" class="linkbtn" data-qdel="${i}">Retirer</button></div></li>`}).join('')}</ul>`:'');
+   box.innerHTML=(q.length?`<p class="note qwait">⏳ <span>Recherche en arrière-plan</span> : <b>${q.length}</b></p>`:'')+(f.length?`<div class="section"><span>À compléter</span> · ${f.length}</div><ul class="qfails">${f.map((x,i)=>{const s=x.same&&byId.get(x.same);return `<li><div><b translate="no">${esc(x.info&&x.info.titre||x.code)}</b> <span class="note">${s?'Déjà dans la bibliothèque ?':'Pas trouvé sur Internet'}</span>${!s&&x.diag?`<div class="note qdiag" translate="no">${esc(x.diag)}</div>`:''}</div><div class="formbar" style="justify-content:flex-start;margin:4px 0 0"><button type="button" class="ghostbtn" data-qfix="${i}">${s?'Vérifier et ajouter':'Compléter la fiche'}</button><button type="button" class="linkbtn" data-qdel="${i}">Retirer</button></div></li>`}).join('')}</ul>`:'');
    box.querySelectorAll('[data-qdel]').forEach(x=>x.onclick=()=>{const f=pref.get('scanfail',[]);f.splice(+x.dataset.qdel,1);pref.set('scanfail',f);drawQueue()});
    box.querySelectorAll('[data-qfix]').forEach(x=>x.onclick=()=>{const f=pref.get('scanfail',[]);const it=f.splice(+x.dataset.qfix,1)[0];pref.set('scanfail',f);if(!it)return;
      if(it.lib&&it.lib!==lib.actif&&lib.bibliotheques.some(b=>b.id===it.lib)){lib.actif=it.lib;store.save();if(!isTout())data=curData();load()}
