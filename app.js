@@ -1310,7 +1310,7 @@ const FORM=[['type','Type','typesel'],['titre','Titre','text',1],['auteur','Aute
 const FK=FORM.filter(f=>f[0][0]!=='#');
 /* Couverture choisie à la main : image collée ou prise dans la galerie, réduite et gardée dans la fiche */
 /* v7.9 : numéro de version affiché au lancement (téléphone : versionName ; PC : « 79 (ordinateur) » ; web : WEB_VER) */
-const WEB_VER='9.1';
+const WEB_VER='9.2';
 function appVer(){try{if(NATIVE&&window.Appli&&Appli.version){const v=Appli.version();if(v&&v!=='test')return String(v)}}catch(e){}return NATIVE?WEB_VER:'web '+(window.WEB_VERSION||WEB_VER)}
 let coverImg=null;
 /* v7.7 : dernière photo de couverture prise, gardée sur le téléphone pour pouvoir la remettre */
@@ -1753,16 +1753,21 @@ const htmlDec=v=>{const d=document.createElement('textarea');d.innerHTML=v;retur
 /* page Amazon : navigateur invisible (téléphone ou ordinateur), sinon lecture directe */
 const within=(pr,ms)=>Promise.race([pr,new Promise(r=>setTimeout(()=>r(null),ms))]);
 const eanDiag=[];
-async function amazonPage(url){let p=NATIVE&&Appli.pageHtml?await within(readPage(url),30000):null;if(!p||p.length<5000)p=await getText(url,15000)||p;return p||''}
+async function amazonPage(url){const good=p=>p&&p.length>=5000&&/s-image/.test(p),never=new Promise(()=>{});
+  const g=getText(url,15000).then(p=>p||'').catch(()=>''),w=NATIVE&&Appli.pageHtml?within(readPage(url),30000).then(p=>p||'').catch(()=>''):Promise.resolve('');
+  const f=await Promise.race([g.then(p=>good(p)?p:never),w.then(p=>good(p)?p:never),Promise.all([g,w]).then(()=>'')]);if(f)return f;
+  const [a,b]=await Promise.all([g,w]);return (b&&b.length>=5000?b:a)||b||''}
 /* autre recherche : le code-barres sur un moteur de recherche (titres des pages des magasins) */
 async function webTitle(ean){
   const u='https://html.duckduckgo.com/html/?q='+ean;
   let p=await getText(u,12000);if(!p&&NATIVE&&Appli.pageHtml)p=await within(readPage(u),25000);
+  let ts=p?[...p.matchAll(/class="result__a"[^>]*>([\s\S]*?)<\/a>/g)].map(m=>htmlDec(m[1].replace(/<[^>]+>/g,'')).trim()):[];
+  if(!ts.length){const bp=await getText('https://www.bing.com/search?q='+ean+'&setlang=fr&cc=FR',12000);
+    if(bp){p=bp;ts=bp.split('<li class="b_algo"').slice(1).filter(x=>x.split('</li>')[0].includes(ean)).map(x=>{const h=/<h2[^>]*>([\s\S]*?)<\/h2>/.exec(x);return h?htmlDec(h[1].replace(/<[^>]+>/g,'')).trim():''}).filter(Boolean)}}
   if(!p){eanDiag.push('moteur de recherche : pas de réponse');return ''}
-  const ts=[...p.matchAll(/class="result__a"[^>]*>([\s\S]*?)<\/a>/g)].map(m=>htmlDec(m[1].replace(/<[^>]+>/g,'')).trim());
   eanDiag.push('moteur de recherche : '+ts.length+' résultat'+(ts.length>1?'s':''));
-  for(const t0 of ts){let t=t0.split(/\s+[-|–—:]\s+/).find(x=>!/^(amazon|fnac|ebay|cdiscount|rakuten|leclerc|cultura|momox|recyclivre|ean|dvd|blu-?ray)\b/i.test(x.trim())&&!/^\d+$/.test(x.trim()))||'';
-    t=t.replace(new RegExp(ean,'g'),' ').replace(/\b(EAN|DVD|Blu-?ray|Zone\s*\d|neuf|occasion|achat|prix|pas cher)\b/gi,' ').replace(/[\[\]()]/g,' ').replace(/\s*[:,-]\s*$/,'').replace(/\s+/g,' ').trim();
+  for(const t0 of ts){let t=t0.split(/\s+[-|–—:]\s+/).find(x=>!/^(amazon|fnac|ebay|cdiscount|rakuten|leclerc|cultura|momox|recyclivre|ean|dvd|blu-?ray|cd-?rom|jeux? vid[ée]o|logiciels?|bing|duckduckgo)\b/i.test(x.trim())&&!/^\d+$/.test(x.trim()))||'';
+    t=t.replace(new RegExp(ean,'g'),' ').replace(/\b(EAN|DVD|Blu-?ray|CD-?ROM|Zone\s*\d|neuf|occasion|achat|prix|pas cher)\b/gi,' ').replace(/[\[\]()]/g,' ').replace(/\s*[:,-]\s*$/,'').replace(/\s+/g,' ').trim();
     if(t.length>=3&&!/^\d+$/.test(t)&&!/^(amazon|fnac|ebay|cdiscount|rakuten)/i.test(t))return t}
   return ''}
 /* résultats d'une recherche Amazon : asin, titre, image (les annonces sponsorisées sont ignorées) */
@@ -1811,7 +1816,7 @@ async function amazonMedia(q,ty,pick){
   let res=[pick];if(!pick){const pg=await amazonPage(url);res=amazonResults(pg);eanDiag.push(pg?'Amazon : '+res.length+' résultat'+(res.length>1?'s':''):'Amazon : pas de réponse')}
   if(!res.length)return {};
   const r=res[0];const info={type:ty,titre:r.titre,couverture:r.couverture};
-  if(r.asin){const du='https://www.amazon.fr/dp/'+r.asin;let page=await getText(du,12000);if(!page||!/productTitle/.test(page))page=await amazonPage(du);if(page)amazonDetails(page,info);info.lien='https://www.amazon.fr/dp/'+r.asin}
+  if(r.asin){const du='https://www.amazon.fr/dp/'+r.asin;let page=await getText(du,12000);if(!page||!/productTitle/.test(page))page=await within(amazonPage(du),10000)||page;if(page)amazonDetails(page,info);info.lien='https://www.amazon.fr/dp/'+r.asin}
   info.titre=cleanMediaTitle(info.titre,info);return info}
 /* catalogue de la BnF : les DVD et CD-ROM édités en France y sont déposés (recherche par EAN) */
 function bnfPerson(c){c=String(c||'').replace(/\(.*?\)/g,' ').split(/\.\s+/)[0].replace(/\s+/g,' ').trim().replace(/[.,;]+$/,'');const m=/^([^,]+),\s*(.+)$/.exec(c);return m?m[2].trim()+' '+m[1].trim():c}
@@ -1896,7 +1901,7 @@ async function wikidataFilm(titre,annee){
 async function lookupEan(ean,ty){
   if(ty==='cd')return lookupCd(ean);
   const out={isbn:ean,type:ty};eanDiag.length=0;
-  const ps=[amazonMedia(ean,ty).catch(()=>{eanDiag.push('Amazon : erreur');return {}}),bnfMedia(ean,ty).catch(()=>({})),ty==='dvd'?dvdfrMedia(ean).catch(()=>({})):Promise.resolve({})];
+  const ps=[amazonMedia(ean,ty).catch(()=>{eanDiag.push('Amazon : erreur');return {}}),bnfMedia(ean,ty).catch(()=>({})),(ty==='dvd'||ty==='cdrom')?dvdfrMedia(ean).catch(()=>({})):Promise.resolve({})];
   await Promise.race([Promise.all(ps),...ps.map(p=>p.then(x=>x&&x.titre?x:new Promise(()=>{})))]);
   const [a,bn,df]=await Promise.all(ps.map(p=>within(p,4000).then(x=>x||{})));
   Object.keys(df).forEach(k=>{if(df[k])out[k]=df[k]});
